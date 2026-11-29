@@ -11,7 +11,7 @@
 // aria-live-region, og Escape skjuler tooltipen.
 
 import { describeChart } from "./chart-description.js";
-import { niceTicks, linearScale, thinLabels, splitLabel, donutArcs, arcPath } from "./chart-scale.js";
+import { niceTicks, linearScale, thinLabels, fitAllLabels, truncateText, donutArcs, arcPath } from "./chart-scale.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -61,6 +61,7 @@ const formatDefault = new Intl.NumberFormat("nb-NO", { maximumFractionDigits: 2 
  * @property {(value: number) => string} [valueLabels]  Skriver verdien over
  *   hver søyle og tar bort verdiaksen og tooltipen (popupen).
  * @property {string} [ariaLabel]  Ferdig tekstalternativ i stedet for describeChart.
+ * @property {boolean} [estimate]  Verdiene er anslag og får «ca.» i tekstalternativet.
  *
  * @typedef {object} TooltipContext
  * @property {Series} series
@@ -115,15 +116,20 @@ export class Chart {
 
     this.plot.addEventListener("pointermove", (e) => this.onPointer(e));
     this.plot.addEventListener("pointerdown", (e) => this.onPointer(e));
-    this.plot.addEventListener("pointerleave", () => {
-      if (!this.viaKeyboard) this.setActive(-1);
+    this.plot.addEventListener("pointerleave", (e) => {
+      // På berøringsskjerm kommer pointerleave rett etter at fingeren løftes.
+      // Da blir tooltipen stående til noe annet trykkes og blur skjuler den.
+      if (e.pointerType === "touch" || this.viaKeyboard) return;
+      this.setActive(-1);
     });
     this.plot.addEventListener("keydown", (e) => this.onKey(e));
     this.plot.addEventListener("focus", () => {
       // Bare ved tastatur. Et klikk viser verdien under pekeren uansett.
-      if (!this.plot.matches(":focus-visible") || this.count() === 0) return;
+      if (!this.plot.matches(":focus-visible")) return;
+      const start = this.active >= 0 && !this.skipped(this.active) ? this.active : this.nearest(0, 1);
+      if (start < 0) return;
       this.viaKeyboard = true;
-      this.setActive(Math.max(this.active, 0));
+      this.setActive(start);
     });
     this.plot.addEventListener("blur", () => this.setActive(-1));
 
@@ -151,6 +157,7 @@ export class Chart {
       unit: this.spec.unit ?? this.spec.valueTitle ?? this.container.dataset.unit,
       labels: this.spec.labels,
       datasets: this.spec.series,
+      estimate: this.spec.estimate,
     }));
     if (this.interactive()) this.plot.tabIndex = 0;
     else this.plot.removeAttribute("tabindex");
@@ -160,7 +167,7 @@ export class Chart {
       this.legend.remove();
       this.legend = null;
     }
-    if (this.active >= this.count()) this.active = -1;
+    if (this.active >= this.count()) this.setActive(-1);
     this.render();
   }
 
@@ -243,9 +250,9 @@ export class Chart {
     const slot = isLine ? plotWidth / Math.max(1, n - 1) : plotWidth / Math.max(1, n);
 
     let categoryLabels = labels.map((l) => [l]);
-    if (allLabels && widestLabel + 4 > slot) {
-      categoryLabels = labels.map((l) => (measure(l) + 4 > slot ? splitLabel(l) : [l]));
-      labelLines = Math.max(...categoryLabels.map((l) => l.length));
+    const crowded = allLabels && widestLabel + 4 > slot;
+    if (crowded) {
+      labelLines = Math.max(...fitAllLabels(labels, slot, measure).lines.map((l) => l.length));
       bottom = TICK_GAP / 2 + 2 + labelLines * lineHeight;
       ({ ticks, left } = axisFor(height - top - bottom));
       plotWidth = Math.max(1, width - left - right);
@@ -336,9 +343,19 @@ export class Chart {
     const axisY = crisp(plotBottom);
     svg("line", { class: "chart__axis", x1: left, x2: width - right, y1: axisY, y2: axisY }, this.svg);
 
-    const shown = allLabels
-      ? labels.map((_, i) => i)
-      : thinLabels(labels, isLine ? step || plotWidth : band, measure, { maxCount: MAX_CATEGORY_LABELS });
+    const categorySlot = isLine ? step || plotWidth : band;
+    let shown;
+    if (crowded) {
+      // Delingen regnes på nytt med den endelige bredden, men aldri på flere
+      // linjer enn det er satt av plass til under aksen.
+      const fitted = fitAllLabels(labels, categorySlot, measure);
+      categoryLabels = fitted.lines.map((l) => (l.length > labelLines ? [l.join(" ")] : l));
+      shown = fitted.shown;
+    } else if (allLabels) {
+      shown = labels.map((_, i) => i);
+    } else {
+      shown = thinLabels(labels, categorySlot, measure, { maxCount: MAX_CATEGORY_LABELS });
+    }
     const categories = svg("g", { class: "chart__tick" }, this.svg);
     for (const i of shown) {
       const lines = categoryLabels[i];
@@ -374,7 +391,7 @@ export class Chart {
     // Lange stasjonsnavn får høyst 45 % av bredden og forkortes med «…».
     // Hele navnet står i tooltipen og i tekstalternativet.
     const labelRoom = Math.floor(width * 0.45);
-    const fitted = labels.map((l) => fitText(l, labelRoom, measure));
+    const fitted = labels.map((l) => truncateText(l, labelRoom, measure));
     const labelWidth = n ? Math.max(...fitted.map((l) => measure(l))) : 0;
     const left = Math.ceil(labelWidth + TICK_GAP);
     const top = 4;
@@ -426,9 +443,16 @@ export class Chart {
         end = Math.max(end, x(v));
         bar(marks, s, left, yTop, x(v) - left, barHeight);
       });
+      // Tooltipen står til høyre for søyleenden, eller over eller under raden
+      // når den ikke får plass der, så søylen den gjelder, synes.
+      anchors.push({ x: end, y: top + (i + 0.5) * band, top: top + i * band, bottom: top + (i + 1) * band });
+    }
+
+    // Etter uthevingen, som ellers dekker etiketten i raden under pekeren.
+    const categories = svg("g", { class: "chart__tick" }, this.svg);
+    for (let i = 0; i < n; i++) {
       const cy = top + (i + 0.5) * band;
-      anchors.push({ x: end, y: cy });
-      text(tickText, fitted[i], { x: left - TICK_GAP, y: cy + fontSize / 3, "text-anchor": "end" });
+      text(categories, fitted[i], { x: left - TICK_GAP, y: cy + fontSize / 3, "text-anchor": "end" });
     }
 
     const axisX = crisp(left);
@@ -478,7 +502,7 @@ export class Chart {
         const dy = py - cy;
         const r = Math.hypot(dx, dy);
         if (r < inner || r > outer) return -1;
-        // Vinkelen regnet fra klokka tolv, med klokka, som buene.
+        // Vinkelen regnet fra klokken tolv, med klokken, som buene.
         let angle = Math.atan2(dy, dx);
         if (angle < -Math.PI / 2) angle += 2 * Math.PI;
         return arcs.findIndex((a) => a.fraction > 0 && angle >= a.start && angle < a.end);
@@ -513,17 +537,28 @@ export class Chart {
     this.setActive(this.geometry.hit(e.clientX - rect.left, e.clientY - rect.top), { announce: false });
   }
 
+  // Smultringstykker uten verdi har ingen bredde og hoppes over.
+  skipped(i) {
+    return Boolean(this.geometry?.skip?.(i));
+  }
+
+  // Første indeks fra start i retning dir som ikke hoppes over, eller -1.
+  nearest(start, dir) {
+    for (let i = start; i >= 0 && i < this.count(); i += dir) if (!this.skipped(i)) return i;
+    return -1;
+  }
+
   onKey(e) {
-    if (!this.interactive()) return;
+    // Alt+pil og Cmd+pil er nettleserens tilbake og fram.
+    if (!this.interactive() || e.altKey || e.ctrlKey || e.metaKey) return;
     const n = this.count();
     if (n === 0) return;
     let next = this.active;
     const step = (dir) => {
       let i = next < 0 ? (dir > 0 ? -1 : n) : next;
-      // Smultringstykker uten verdi hoppes over.
       for (let tries = 0; tries < n; tries++) {
         i = (i + dir + n) % n;
-        if (!this.geometry?.skip?.(i)) return i;
+        if (!this.skipped(i)) return i;
       }
       return next;
     };
@@ -537,10 +572,10 @@ export class Chart {
         next = next === 0 && this.spec.type !== "donut" ? next : step(-1);
         break;
       case "Home":
-        next = 0;
+        next = this.nearest(0, 1);
         break;
       case "End":
-        next = n - 1;
+        next = this.nearest(n - 1, -1);
         break;
       case "Escape":
         if (this.active < 0) return;
@@ -551,6 +586,9 @@ export class Chart {
         return;
     }
     e.preventDefault();
+    // Har ingen verdi noe å vise, som en smultring med bare nuller, blir
+    // ingenting valgt.
+    if (next < 0) return;
     this.viaKeyboard = true;
     this.setActive(next, { announce: true });
   }
@@ -628,14 +666,26 @@ export class Chart {
     const containerWidth = this.container.clientWidth;
     const containerHeight = this.container.clientHeight;
     const offsetX = this.plot.offsetLeft;
-    const y = this.plot.offsetTop + anchor.y;
+    const offsetY = this.plot.offsetTop;
     const w = this.tooltip.offsetWidth;
     const h = this.tooltip.offsetHeight;
+    const clampX = (x) => Math.max(0, Math.min(x, containerWidth - w));
+    const clampY = (y) => Math.max(0, Math.min(y, containerHeight - h));
     let left = offsetX + (anchor.right ?? anchor.x) + gap;
-    if (left + w > containerWidth) left = offsetX + (anchor.left ?? anchor.x) - gap - w;
-    left = Math.max(0, Math.min(left, containerWidth - w));
-    const top = Math.max(0, Math.min(y - h / 2, containerHeight - h));
-    this.tooltip.style.translate = `${Math.round(left)}px ${Math.round(top)}px`;
+    let top = clampY(offsetY + anchor.y - h / 2);
+
+    if (left + w > containerWidth && anchor.top != null) {
+      // Liggende søyle uten plass til høyre: over raden, ellers under, med
+      // høyre kant ved søyleenden.
+      left = clampX(offsetX + anchor.x - w);
+      const above = offsetY + anchor.top - gap - h;
+      const below = offsetY + anchor.bottom + gap;
+      if (above >= 0) top = above;
+      else if (below + h <= containerHeight) top = below;
+    } else if (left + w > containerWidth) {
+      left = offsetX + (anchor.left ?? anchor.x) - gap - w;
+    }
+    this.tooltip.style.translate = `${Math.round(clampX(left))}px ${Math.round(top)}px`;
   }
 }
 
@@ -719,13 +769,6 @@ function round(value) {
 // En 1 px linje på en halv piksel blir skarp i stedet for to grå.
 function crisp(value) {
   return Math.round(value) + 0.5;
-}
-
-function fitText(label, max, measure) {
-  if (measure(label) <= max) return label;
-  let cut = label;
-  while (cut.length > 1 && measure(`${cut}…`) > max) cut = cut.slice(0, -1);
-  return `${cut.trimEnd()}…`;
 }
 
 // Tekstbredde målt med canvas, uten å legge noe inn i siden.

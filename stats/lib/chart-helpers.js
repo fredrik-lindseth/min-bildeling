@@ -3,8 +3,6 @@
  * står i charts.js.
  */
 
-import { describeChart } from "./chart-description.js";
-
 export { drawChart } from "./charts.js";
 
 let probe = null;
@@ -46,27 +44,6 @@ export function lineChartConfig(labels, data, label = "", { yTitle = "" } = {}) 
     labels,
     series: [{ label, data, color: "--color-chart-1" }],
     valueTitle: yTitle,
-  };
-}
-
-/**
- * Tekstalternativet for et diagram med anslåtte tall (CO₂, eierkostnad), med
- * «ca.» foran hver verdi. Tittel og enhet finnes på samme måte som i
- * charts.js, som bruker ariaLabel framfor sin egen beskrivelse.
- */
-export function estimateChart(container, spec) {
-  const datasets = spec.type === "donut"
-    ? [{ label: spec.label ?? "", data: spec.values ?? [] }]
-    : spec.series ?? [];
-  return {
-    ...spec,
-    ariaLabel: describeChart({
-      title: container.closest(".panel")?.querySelector(".panel__title")?.textContent.trim(),
-      unit: spec.unit ?? spec.valueTitle ?? container.dataset.unit,
-      labels: spec.labels ?? [],
-      datasets,
-      estimate: true,
-    }),
   };
 }
 

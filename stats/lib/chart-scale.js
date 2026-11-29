@@ -104,8 +104,47 @@ export function splitLabel(label) {
 }
 
 /**
- * Vinklene til hvert stykke i en smultring, med klokka fra klokka tolv.
- * Stykker uten verdi får null bredde og blir stående i lista, så indeksene
+ * Etikettene på en kategoriakse der alle skal stå («Når booker du?»). En
+ * etikett som er for bred, deles på to linjer. Er selv linjene for brede, som
+ * på en smal mobil, tynnes etikettene likevel jevnt fra den første, så de
+ * ikke går i hverandre. Hele teksten står i tooltipen og tekstalternativet.
+ * @param {string[]} labels
+ * @param {number} slot  Bredden hver kategori har på aksen, i px.
+ * @param {(text: string) => number} measure
+ * @param {object} [options]
+ * @param {number} [options.padding=4]  Minste luft mellom to etiketter.
+ * @returns {{ lines: string[][], shown: number[] }}  Linjene per etikett og
+ *   indeksene som vises.
+ */
+export function fitAllLabels(labels, slot, measure, { padding = 4 } = {}) {
+  const split = (room) => labels.map((label) => (measure(label) + padding > room ? splitLabel(label) : [label]));
+  const widest = (parts) => Math.max(...parts.map((part) => measure(part)));
+  const shown = thinLabels(split(slot), slot, widest, { padding });
+  // Står bare hver k-te, har hver etikett k kategorier å bre seg over, og
+  // det som da får plass på én linje, deles ikke.
+  const every = shown.length > 1 ? shown[1] - shown[0] : Math.max(1, labels.length);
+  return { lines: split(slot * every), shown };
+}
+
+/**
+ * Forkorter en tekst med «…» til den er høyst max px bred. Klipper mellom
+ * hele tegn (grafemer), så en emoji eller en å med kombinerende ring ikke
+ * deles i to.
+ * @param {string} label
+ * @param {number} max
+ * @param {(text: string) => number} measure
+ * @returns {string}
+ */
+export function truncateText(label, max, measure) {
+  if (measure(label) <= max) return label;
+  const graphemes = Array.from(new Intl.Segmenter("nb", { granularity: "grapheme" }).segment(label), (s) => s.segment);
+  while (graphemes.length > 1 && measure(`${graphemes.join("")}…`) > max) graphemes.pop();
+  return `${graphemes.join("").trimEnd()}…`;
+}
+
+/**
+ * Vinklene til hvert stykke i en smultring, med klokken fra klokken tolv.
+ * Stykker uten verdi får null bredde og blir stående i listen, så indeksene
  * følger etikettene.
  * @param {number[]} values
  * @returns {{ start: number, end: number, fraction: number }[]}  Radianer.

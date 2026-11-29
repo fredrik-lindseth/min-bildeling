@@ -119,16 +119,16 @@ Diagrammene er SVG fra `lib/charts.js`, med stilen i `lib/charts.css`. Fargene s
 - Turkategorier: de fem største får chart-1 til -5 etter beløp, også når noen av dem er egne kategorier. Resten samles sist som «Øvrige» i border-strong, aldri en sjette farge.
 - År mot år: siste år fylt i chart-1, årene før hule med 2 px kant i chart-3, -5, -2 og -4, nærmeste år først.
 - Søyler har rette hjørner og fyller 72 % av plassen til kategorien. Linjer er 2 px uten fyll, gradient eller glatting.
-- Rutenett i grid langs verdiaksen, som starter på null og går i pene trinn. Kategoriaksen i border-strong, aksetekst 12 px i tertiary med `tabular-nums`. Etiketter som ikke får plass, hoppes over jevnt fra den første. «Når booker du?» viser alle og deler en for lang etikett på to linjer. Lange stasjonsnavn forkortes med «…».
+- Rutenett i grid langs verdiaksen, som starter på null og går i pene trinn. Kategoriaksen i border-strong, aksetekst 12 px i tertiary med `tabular-nums`. Etiketter som ikke får plass, hoppes over jevnt fra den første. «Når booker du?» viser alle og deler en for lang etikett på to linjer. Går selv de delte etikettene i hverandre, som på en smal mobil, tynnes de likevel. Lange stasjonsnavn forkortes med «…».
 - Kakestykker skilles med 2 px strek i surface, og forklaringen står til høyre med fargerute og navn.
 - Popupen skriver beløpet over hver søyle og har verken verdiakse eller tooltip.
 - Varmekartet har fem trinn fra sunken til accent.
-- Tooltip i surface med 1 px border, `--radius` og tekstfarge, med fargerute foran hver verdi. Den står ved siden av kategorien, så søylene den gjelder, synes. Kategorien under pekeren får sunken bak seg, punktet på en linje en prikk, og kakestykket en 2 px kant i text.
+- Tooltip i surface med 1 px border, `--radius` og tekstfarge, med fargerute foran hver verdi. Den står ved siden av kategorien, så søylene den gjelder, synes. Ved liggende søyler står den til høyre for søyleenden, eller over eller under raden når det ikke er plass. På berøringsskjerm blir den stående etter at fingeren løftes. Kategorien under pekeren får sunken bak seg, punktet på en linje en prikk, og kakestykket en 2 px kant i text.
 - Ingen animasjon.
 
 ### Tilgjengelighet
 
-Hvert diagram er ett bilde for skjermleseren (`role="img"`) med tittelen og alle verdiene som `aria-label` fra `describeChart()`. Selve SVG-en, tooltipen og forklaringene er `aria-hidden`. Diagrammer med tooltip er ett tabstopp med fokusring. Piltastene går fra verdi til verdi, Home og End til første og siste, og Escape skjuler tooltipen. Verdien piltastene lander på, leses opp fra en skjult `aria-live`-region. Pekeren gir ingen opplesning. Tooltipen og live-regionen er merket `data-export-ignore` og blir ikke med i «Last ned bilde».
+Hvert diagram er ett bilde for skjermleseren (`role="img"`) med tittelen og alle verdiene som `aria-label` fra `describeChart()`. Selve SVG-en, tooltipen og forklaringene er `aria-hidden`. Diagrammer med tooltip er ett tabstopp med fokusring. Piltastene går fra verdi til verdi, Home og End til første og siste (kakestykker uten verdi hoppes over), og Escape skjuler tooltipen. Verdien piltastene lander på, leses opp fra en skjult `aria-live`-region. Pekeren gir ingen opplesning. Tooltipen og live-regionen er merket `data-export-ignore` og blir ikke med i «Last ned bilde».
 
 ## Bevegelse
 

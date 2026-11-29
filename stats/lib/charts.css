@@ -117,12 +117,15 @@
   gap: var(--space-2);
 }
 
-/* Fargeruten tar fargen fra color, så samme rute kan være fylt eller hul. */
+/* Fargeruten tar fargen fra color, så samme rute kan være fylt eller hul.
+   I tvungne farger ville color blitt tekstfargen og alle rutene like, så de
+   beholder seriefargen. Brukes både i forklaringen og i tooltipen. */
 .chart__key {
   flex: none;
   width: 12px;
   height: 12px;
   background-color: currentColor;
+  forced-color-adjust: none;
 }
 
 .chart__key--hollow {

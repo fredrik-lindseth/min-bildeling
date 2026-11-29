@@ -5,6 +5,8 @@ import {
   linearScale,
   thinLabels,
   splitLabel,
+  fitAllLabels,
+  truncateText,
   donutArcs,
   arcPath,
 } from "../lib/chart-scale.js";
@@ -98,7 +100,50 @@ test("splitLabel: deler på mellomrommet nærmest midten", () => {
   assert.deepEqual(splitLabel("<24"), ["<24"]);
 });
 
-test("donutArcs: stykkene fyller sirkelen fra klokka tolv", () => {
+const leadLabels = ["<24 t", "1 dag", "2–3 dager", "4–7 dager", "8–14 dager", "15–30 dager", "31+ dager"];
+
+test("fitAllLabels: alle står på én linje når det er plass", () => {
+  const { lines, shown } = fitAllLabels(leadLabels, 80, measure);
+  assert.ok(lines.every((l) => l.length === 1));
+  assert.deepEqual(shown, [0, 1, 2, 3, 4, 5, 6]);
+});
+
+test("fitAllLabels: for brede etiketter deles på to linjer og alle står", () => {
+  const { lines, shown } = fitAllLabels(leadLabels, 40, measure);
+  assert.deepEqual(lines[5], ["15–30", "dager"]);
+  assert.deepEqual(lines[0], ["<24 t"]);
+  assert.deepEqual(shown, [0, 1, 2, 3, 4, 5, 6]);
+});
+
+test("fitAllLabels: på en smal mobil tynnes de delte etikettene", () => {
+  // «15–30» er 30 px, pluss 4 px luft, på 30 px per kategori: hver andre.
+  const { lines, shown } = fitAllLabels(leadLabels, 30, measure);
+  assert.deepEqual(shown, [0, 2, 4, 6]);
+  // Med to kategorier å bre seg over står «<24 t» på én linje.
+  assert.deepEqual(lines[0], ["<24 t"]);
+  assert.deepEqual(lines[5], ["15–30", "dager"]);
+  assert.deepEqual(fitAllLabels([], 30, measure), { lines: [], shown: [] });
+});
+
+test("truncateText: kort tekst står urørt, lang forkortes med «…»", () => {
+  assert.equal(truncateText("Bergen", 60, measure), "Bergen");
+  assert.equal(truncateText("Regnbuetorget, Bergen", 60, measure), "Regnbueto…");
+  // Mellomrom før «…» tas bort.
+  assert.equal(truncateText("Ab cdefgh", 24, measure), "Ab…");
+});
+
+test("truncateText: deler aldri et tegn som består av flere kodeenheter", () => {
+  // Måler i grafemer, så testen viser hvor det klippes uten nettleser.
+  const graphemes = (text) => Array.from(new Intl.Segmenter("nb", { granularity: "grapheme" }).segment(text)).length * 6;
+  const emoji = truncateText("Tur 🚗🚗🚗 til hytta", 36, graphemes);
+  assert.equal(emoji, "Tur 🚗…");
+  assert.ok(!/[\uD800-\uDBFF]…/.test(emoji), "halvt surrogatpar foran «…»");
+  // «å» skrevet som a + kombinerende ring blir ikke en a.
+  const decomposed = "Ha\u030Ae\u030Akon";
+  assert.equal(truncateText(decomposed, 24, graphemes), "Ha\u030Ae\u030A…");
+});
+
+test("donutArcs: stykkene fyller sirkelen fra klokken tolv", () => {
   const arcs = donutArcs([1, 1, 2]);
   assert.equal(arcs[0].start, -Math.PI / 2);
   assert.equal(arcs[0].fraction, 0.25);

@@ -28,7 +28,6 @@ import {
   lineChartConfig,
   resolveColor,
   onColorSchemeChange,
-  estimateChart,
   monthlyTotalsForYear,
 } from "../lib/chart-helpers.js";
 
@@ -995,11 +994,12 @@ function renderOwnership(reservations) {
   ];
   // Én serie, én farge. Etikettene på aksen sier hva søylene er.
   const breakdownChart = $("ownership-breakdown-chart");
-  draw("ownershipBreakdown", breakdownChart, estimateChart(breakdownChart, {
+  draw("ownershipBreakdown", breakdownChart, {
     ...barChartConfig(breakdownLabels, breakdownData, "Kostnad", { yTitle: "Kr" }),
     horizontal: true,
+    estimate: true,
     tooltip: (value) => `ca. ${formatNOK.format(value)}`,
-  }));
+  });
 
   $("comparison-note").textContent =
     `Regnet mot en ny ${COMPARISON_CAR.name} til antatt ${formatNOK.format(COMPARISON_CAR.price)}.`;
@@ -1706,12 +1706,15 @@ function renderClimate(reservations) {
     destroyChart("monthlyCO2");
   } else {
     const monthlyChart = $("monthly-co2-chart");
-    draw("monthlyCO2", monthlyChart, estimateChart(monthlyChart, barChartConfig(
-      monthly.map(m => formatMonthLabel(m.month)),
-      monthly.map(m => Math.round(m.co2Kg)),
-      "CO\u2082",
-      { yTitle: "Kg" }
-    )));
+    draw("monthlyCO2", monthlyChart, {
+      ...barChartConfig(
+        monthly.map(m => formatMonthLabel(m.month)),
+        monthly.map(m => Math.round(m.co2Kg)),
+        "CO\u2082",
+        { yTitle: "Kg" }
+      ),
+      estimate: true,
+    });
   }
 
   // Fuel type breakdown
@@ -2080,12 +2083,15 @@ function renderTransportSummary(reservations, savedData, year) {
     destroyChart("transportCO2");
   } else {
     const co2Chart = $("transport-co2-chart");
-    draw("transportCO2", co2Chart, estimateChart(co2Chart, donutConfig(
-      co2Entries.map(([, m]) => m.label),
-      co2Entries.map(([, , kg]) => kg),
-      co2Entries.map(([key]) => TRANSPORT_CHART_COLORS[key] || "--color-chart-1"),
-      (v) => `ca. ${formatKm.format(v)} kg`,
-    )));
+    draw("transportCO2", co2Chart, {
+      ...donutConfig(
+        co2Entries.map(([, m]) => m.label),
+        co2Entries.map(([, , kg]) => kg),
+        co2Entries.map(([key]) => TRANSPORT_CHART_COLORS[key] || "--color-chart-1"),
+        (v) => `ca. ${formatKm.format(v)} kg`,
+      ),
+      estimate: true,
+    });
   }
 
   // Tabellen, sortert etter kostnad, høyest først. Uten km finnes ikke noe
