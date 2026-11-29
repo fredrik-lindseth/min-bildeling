@@ -28,6 +28,8 @@ import {
   lineChartConfig,
   resolveColor,
   onColorSchemeChange,
+  estimateChart,
+  monthlyTotalsForYear,
 } from "../lib/chart-helpers.js";
 
 import { formatNOK, formatSyncPhrase } from "../lib/formatters.js";
@@ -115,7 +117,8 @@ function donutConfig(labels, values, colors, formatValue) {
     labels,
     values,
     colors,
-    tooltip: (value, { label, total }) => `${label}: ${formatValue(value)} (${Math.round((value / total) * 100)} %)`,
+    tooltip: (value, { label, total }) =>
+      `${label}: ${formatValue(value)}${total > 0 ? ` (${Math.round((value / total) * 100)} %)` : ""}`,
   };
 }
 
@@ -876,17 +879,11 @@ function renderYearOverYear(reservations, yearly) {
   const hollowOrder = [3, 5, 2, 4];
   const legend = $("yoy-legend");
   legend.replaceChildren();
+  const valid = filterValid(reservations);
 
   for (let i = 0; i < yearly.length; i++) {
     const year = yearly[i].year;
-    const yearData = filterValid(reservations).filter(
-      (r) => new Date(r.start).getFullYear() === year
-    );
-
-    const byMonth = Array(12).fill(0);
-    for (const r of yearData) {
-      byMonth[new Date(r.start).getMonth()] += r.price.total;
-    }
+    const byMonth = monthlyTotalsForYear(valid, year);
 
     const isLatest = i === yearly.length - 1;
     const stepsBack = yearly.length - 1 - i;
@@ -997,11 +994,12 @@ function renderOwnership(reservations) {
     bd.energy,
   ];
   // Én serie, én farge. Etikettene på aksen sier hva søylene er.
-  draw("ownershipBreakdown", $("ownership-breakdown-chart"), {
+  const breakdownChart = $("ownership-breakdown-chart");
+  draw("ownershipBreakdown", breakdownChart, estimateChart(breakdownChart, {
     ...barChartConfig(breakdownLabels, breakdownData, "Kostnad", { yTitle: "Kr" }),
     horizontal: true,
-    tooltip: (value) => formatNOK.format(value),
-  });
+    tooltip: (value) => `ca. ${formatNOK.format(value)}`,
+  }));
 
   $("comparison-note").textContent =
     `Regnet mot en ny ${COMPARISON_CAR.name} til antatt ${formatNOK.format(COMPARISON_CAR.price)}.`;
@@ -1707,12 +1705,13 @@ function renderClimate(reservations) {
   if (monthly.length === 0) {
     destroyChart("monthlyCO2");
   } else {
-    draw("monthlyCO2", $("monthly-co2-chart"), barChartConfig(
+    const monthlyChart = $("monthly-co2-chart");
+    draw("monthlyCO2", monthlyChart, estimateChart(monthlyChart, barChartConfig(
       monthly.map(m => formatMonthLabel(m.month)),
       monthly.map(m => Math.round(m.co2Kg)),
       "CO\u2082",
       { yTitle: "Kg" }
-    ));
+    )));
   }
 
   // Fuel type breakdown
@@ -2072,16 +2071,21 @@ function renderTransportSummary(reservations, savedData, year) {
   }
 
   // CO2 donut chart
-  if (!sortedModes.some(([, m]) => m.co2Kg > 0)) {
+  // Skivene får avrundede kilo. Et utslipp under et halvt kilo blir 0 og ville
+  // gitt en tom ring, så filteret ser på det avrundede tallet.
+  const co2Entries = sortedModes
+    .map(([key, m]) => [key, m, Math.round(m.co2Kg)])
+    .filter(([, , kg]) => kg > 0);
+  if (co2Entries.length === 0) {
     destroyChart("transportCO2");
   } else {
-    const co2Entries = sortedModes.filter(([, m]) => m.co2Kg > 0);
-    draw("transportCO2", $("transport-co2-chart"), donutConfig(
+    const co2Chart = $("transport-co2-chart");
+    draw("transportCO2", co2Chart, estimateChart(co2Chart, donutConfig(
       co2Entries.map(([, m]) => m.label),
-      co2Entries.map(([, m]) => Math.round(m.co2Kg)),
+      co2Entries.map(([, , kg]) => kg),
       co2Entries.map(([key]) => TRANSPORT_CHART_COLORS[key] || "--color-chart-1"),
       (v) => `ca. ${formatKm.format(v)} kg`,
-    ));
+    )));
   }
 
   // Tabellen, sortert etter kostnad, høyest først. Uten km finnes ikke noe

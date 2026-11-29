@@ -189,7 +189,7 @@ export function transportSummary(transportData, sharingStats, { year, organizati
     // Egen bil: CO₂ depends on user-selected fuel type
     let co2PerKm = definition.co2PerKm;
     if (mode === "egenbil") {
-      co2PerKm = EGENBIL_CO2[entry.fuelType] || EGENBIL_CO2.bensin;
+      co2PerKm = EGENBIL_CO2[entry.fuelType] ?? EGENBIL_CO2.bensin;
     } else if (mode === "taxi") {
       co2PerKm = year ? taxiCO2PerKm(Number(year), organizationId) : 0;
     }

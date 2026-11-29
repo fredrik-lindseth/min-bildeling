@@ -20,16 +20,19 @@ const NOT_UNITS = new Set(["antall", "antall turer"]);
  * @param {string} [chart.unit]    Aksetittelen, som «Kr» eller «Km».
  * @param {Array<string|string[]>} chart.labels
  * @param {Array<{label?: string, data: Array<number|null>}>} chart.datasets
+ * @param {boolean} [chart.estimate]  Tallene er anslag (CO₂, eierkostnad) og
+ *   får «ca.» foran, slik de har det ellers på siden.
  * @returns {string}
  */
-export function describeChart({ title, unit, labels, datasets }) {
+export function describeChart({ title, unit, labels, datasets, estimate = false }) {
   const names = labels.map((label) => (Array.isArray(label) ? label.join(" ") : String(label)));
   const suffix = unit && !NOT_UNITS.has(unit.toLowerCase()) ? ` ${unit.toLowerCase()}` : "";
+  const prefix = estimate ? "ca. " : "";
   const series = datasets.map((dataset) => {
     const values = names
       .map((name, i) => {
         const value = dataset.data[i];
-        return value == null || Number.isNaN(value) ? null : `${name} ${formatNumber(value)}${suffix}`;
+        return value == null || Number.isNaN(value) ? null : `${name} ${prefix}${formatNumber(value)}${suffix}`;
       })
       .filter(Boolean)
       .join(", ");

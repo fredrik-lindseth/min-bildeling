@@ -119,3 +119,12 @@ test("«Per transportmiddel» utelater bildeling uten turer, og like kostnader s
   }, { cost: 0, co2Kg: 0, km: 0, trips: 0 }, { year: 2026 });
   assert.deepEqual(transportTableRows(s.modes).map(([key]) => key), ["egenbil", "sykkel"]);
 });
+
+test("egen elbil gir 0 kg CO₂, ikke bensinfaktoren", () => {
+  const s = transportSummary({
+    egenbil: { totalKm: 1000, fuelType: "elbil" },
+  }, null, { year: 2026 });
+  assert.equal(s.modes.egenbil.co2Kg, 0);
+  const bensin = transportSummary({ egenbil: { totalKm: 1000, fuelType: "bensin" } }, null, { year: 2026 });
+  assert.equal(bensin.modes.egenbil.co2Kg, 130);
+});

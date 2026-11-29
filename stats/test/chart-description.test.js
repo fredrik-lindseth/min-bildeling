@@ -44,3 +44,10 @@ test("små tall beholder én desimal, antall er ingen enhet, og tittel med spør
     "Når booker du? 1 dag 2,5.",
   );
 });
+
+test("anslag får «ca.» foran hver verdi", () => {
+  assert.equal(
+    describeChart({ title: "CO₂ per måned", unit: "Kg", labels: ["jan", "feb"], datasets: [{ data: [12, 0] }], estimate: true }),
+    "CO₂ per måned. jan ca. 12 kg, feb ca. 0 kg.",
+  );
+});
