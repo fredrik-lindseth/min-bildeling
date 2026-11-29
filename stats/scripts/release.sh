@@ -55,7 +55,9 @@ VERSION=$(grep '"version"' stats/manifest.json | head -1 | sed 's/.*: *"\([^"]*\
 TAG="v${VERSION}"
 ZIP="stats/dist/min-bildeling-firefox-${TAG}.zip"
 CHROME_ZIP="stats/dist/min-bildeling-chrome-${TAG}.zip"
-# Firefox-brukere installerer den signerte xpi-en fra AMO (amo-upload.sh --yes).
+# Firefox-brukere installerer den signerte xpi-en fra AMO. Listed versjoner
+# hentes med amo-upload.sh --hent etter review. Unlisted --yes laster den
+# ned selv.
 XPI="stats/dist/min-bildeling-${TAG}-signert.xpi"
 TITLE="${TITLE:-$TAG}"
 
@@ -101,7 +103,10 @@ elif [ ! -s "$NOTES" ]; then
   problem "notatfilen '${NOTES}' finnes ikke eller er tom"
 fi
 
-[ -f "$XPI" ] || problem "mangler ${XPI} (kjør ./stats/scripts/amo-upload.sh --yes først)"
+# Hintet peker på listed, som alle versjoner sendes som. --yes uten
+# --listed ville brukt versjonsnummeret i unlisted-kanalen, og da kan det
+# ikke sendes som listed senere.
+[ -f "$XPI" ] || problem "mangler ${XPI} (send inn med ./stats/scripts/amo-upload.sh --listed --yes, og hent den med ./stats/scripts/amo-upload.sh --hent når AMO har godkjent versjonen)"
 
 [ "$PROBLEMS" -eq 0 ] && echo "  alt i orden"
 echo ""

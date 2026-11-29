@@ -28,6 +28,8 @@ Utvidelsen er laget av et medlem og er ikke tilknyttet eller godkjent av Dele AS
 
 ## Kategori og lenker
 
+Scriptet leser ikke denne seksjonen. Verdiene står i `amo-upload.sh` og gjengis her så listingen kan leses samlet. Endres en av dem, rett scriptet.
+
 - Kategori: Other (`other`, AMO har ingen kategori for produktivitet)
 - Hjemmeside: https://github.com/fredrik-lindseth/min-bildeling
 - Support-e-post: hei@fredriklindseth.no

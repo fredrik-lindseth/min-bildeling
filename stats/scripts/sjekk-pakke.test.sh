@@ -142,9 +142,11 @@ sak; mkdir -p "$TMP/sak/vendor"; echo 'x' > "$TMP/sak/vendor/ny.js"
 forvent_funn "ukjent vendor-fil" "$TMP/sak" "vendor/ny.js: vendor-fil uten sjekksum"
 
 # Med tredjepartskode i pakken: en egen sjekksumliste for et oppdiktet bibliotek.
+# Samme reserve som i vakten, for Linux uten shasum.
+if command -v shasum >/dev/null; then sha() { shasum -a 256 "$@"; }; else sha() { sha256sum "$@"; }; fi
 export BILDELERINGEN_VENDOR_SUMS="$TMP/vendor.sha256"
 sak; mkdir -p "$TMP/sak/vendor"; echo 'export const lib = 1;' > "$TMP/sak/vendor/lib.js"
-(cd "$TMP/sak" && shasum -a 256 vendor/lib.js) > "$BILDELERINGEN_VENDOR_SUMS"
+(cd "$TMP/sak" && sha vendor/lib.js) > "$BILDELERINGEN_VENDOR_SUMS"
 if "$VAKT" "$TMP/sak" >/dev/null 2>&1; then
   ok "vendor-fil med riktig sjekksum"
 else
@@ -154,7 +156,7 @@ echo '/* smuglet */' >> "$TMP/sak/vendor/lib.js"
 forvent_funn "endret vendor-fil" "$TMP/sak" "vendor/lib.js: sjekksummen stemmer ikke"
 
 sak
-forvent_funn "vendor-fil i lista mangler" "$TMP/sak" "vendor/lib.js: står i vendor.sha256, men mangler i pakken"
+forvent_funn "vendor-fil i listen mangler" "$TMP/sak" "vendor/lib.js: står i vendor.sha256, men mangler i pakken"
 unset BILDELERINGEN_VENDOR_SUMS
 
 sak; printf '.knapp {\n  color: #fff;\n}\n' >> "$TMP/sak/lib/stil.css"
