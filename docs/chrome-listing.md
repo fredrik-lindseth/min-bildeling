@@ -63,7 +63,7 @@ Personvernerklæring: https://github.com/fredrik-lindseth/min-bildeling/blob/mai
 ## Publisering
 
 1. Bygg med `./stats/scripts/package.sh`, og last inn `stats/dist/chrome` upakket i egen Chrome for en siste sjekk (se [DEVELOPMENT.md](DEVELOPMENT.md)).
-2. I utviklerkonsollen: «Nytt element», last opp Chrome-zip-en.
+2. I utviklerkonsollen: «Nytt element», last opp Chrome-zip-en. Google-kontoen må ha totrinnsbekreftelse på, ellers avvises opplastingen med «There was a problem uploading your file». Det er utviklerkontoen under «Developer account» på Profile som må ha den, ikke publisherens visningsnavn. Slå den på under myaccount.google.com/signinoptions/twosv og sjekk at det står «2-Step Verification is on». Å legge til en autentiseringsapp slår den ikke på. Etter mange sikkerhetsendringer samme dag kan Google nekte med «We couldn't verify it's you», og da hjelper det bare å vente et døgn og prøve fra kjent nettleser og nettverk uten VPN.
 3. Fyll inn butikkoppføringen og personvernpraksisen fra dette dokumentet.
 4. Under Distribusjon: velg synlighet «Offentlig». Send til gjennomgang.
 5. Når den er godkjent, installer fra butikken i egen Chrome og gå gjennom sjekklisten i [publisering.md](publisering.md#sjekk-i-egen-nettleser). Den utpakkede utgaven har et annet lager enn butikkutgaven, så ta en sikkerhetskopi først og importer den etterpå.
