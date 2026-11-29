@@ -1,9 +1,9 @@
 #!/bin/bash
-# Sender Min bildeling til addons.mozilla.org som unlisted, så
-# Mozilla signerer den. Bruker AMO-API-et v5 med curl, openssl, jq og
+# Sender Min bildeling til addons.mozilla.org, som unlisted (bare
+# signering) eller med --listed (søkbar på AMO etter review). Bruker AMO-API-et v5 med curl, openssl, jq og
 # node (bare innebygd crypto), uten web-ext og npm.
 #
-# Bruk: ./stats/scripts/amo-upload.sh [--yes]
+# Bruk: ./stats/scripts/amo-upload.sh [--listed] [--yes]
 #
 # Nøklene hentes fra addons.mozilla.org/developers/addon/api/key/ og
 # leses fra miljøet, aldri fra en fil i repoet:
@@ -20,15 +20,25 @@
 # Med --yes: last opp zip-en, vent til AMO har validert den, opprett
 # tillegget første gang og ellers en ny versjon, vent på signeringen og last
 # ned den signerte xpi-en til stats/dist/.
+#
+# Med --listed oppdateres også listingen før versjonen opprettes: navn,
+# sammendrag, beskrivelse, kategori, lenker og notatet til revieweren fra
+# docs/amo-listing.md, personvernerklæringen fra docs/personvern.md, ikonet
+# og skjermbildene fra skjermbilder/butikk/ (bare når tillegget ikke har
+# skjermbilder fra før). Listed versjoner går til review, så scriptet venter
+# ikke på signeringen.
 
 set -euo pipefail
 
 YES=0
-case "${1:-}" in
-  --yes) YES=1 ;;
-  "") ;;
-  *) echo "Bruk: $0 [--yes]" >&2; exit 2 ;;
-esac
+KANAL=unlisted
+for arg in "$@"; do
+  case "$arg" in
+    --yes) YES=1 ;;
+    --listed) KANAL=listed ;;
+    *) echo "Bruk: $0 [--listed] [--yes]" >&2; exit 2 ;;
+  esac
+done
 
 for verktoy in curl openssl jq node; do
   command -v "$verktoy" >/dev/null || { echo "Stopper: $verktoy mangler" >&2; exit 1; }
@@ -84,14 +94,122 @@ jwt() {
 # amo <metode> <sti> [curl-argumenter...]: skriver svaret til stdout og
 # HTTP-koden til $TMP/kode. Tokenet går via en fil, ikke argv.
 amo() {
-  local metode="$1" sti="$2"; shift 2
-  printf 'Authorization: JWT %s\n' "$(jwt)" > "$TMP/auth"
-  curl -sS -X "$metode" -H @"$TMP/auth" -o "$TMP/svar" -w '%{http_code}' "$@" "$API$sti" > "$TMP/kode"
+  local metode="$1" sti="$2" forsok vent; shift 2
+  # AMO struper mange kall på rad (429) og sier hvor lenge det skal ventes.
+  # Et strupet kall er ikke utført, så det er trygt å sende det på nytt.
+  for forsok in 1 2 3 4 5; do
+    printf 'Authorization: JWT %s\n' "$(jwt)" > "$TMP/auth"
+    curl -sS -X "$metode" -H @"$TMP/auth" -o "$TMP/svar" -w '%{http_code}' "$@" "$API$sti" > "$TMP/kode"
+    [ "$(kode)" = 429 ] || break
+    vent="$(jq -r '.detail // ""' "$TMP/svar" | grep -oE '[0-9]+' | head -1)"
+    echo "  strupet av AMO, venter ${vent:-60} s (forsøk $forsok)" >&2
+    sleep "$(( ${vent:-60} + 2 ))"
+  done
   cat "$TMP/svar"
 }
 kode() { cat "$TMP/kode"; }
 
-echo "AMO-innsending av Min bildeling v${VERSION} (${GUID}), unlisted"
+REPO="$(cd "$STATS/.." && pwd)"
+LISTING="$REPO/docs/amo-listing.md"
+SKJERMBILDER=(seksjon-kostnader seksjon-bilregnestykket seksjon-klima seksjon-bookingmonster popup-lys oppsummering-spart)
+
+# seksjon <fil> <overskrift>: teksten under «## overskrift» fram til neste
+# ##-overskrift, uten tomme linjer først og sist.
+seksjon() {
+  awk -v h="## $2" '$0 == h {f=1; next} /^## /{f=0} f' "$1" \
+    | awk 'NF {f=1} f' | awk '{l[NR]=$0} END {n=NR; while (n>0 && l[n]=="") n--; for (i=1;i<=n;i++) print l[i]}'
+}
+
+# AMO viser ikke markdown, så [tekst](mål) blir «tekst (url)», og lenker til
+# andre dokumenter i docs/ peker til GitHub.
+uten_markdown() {
+  sed -E 's#\[([^]]+)\]\(([a-z-]+\.md)\)#\1 (https://github.com/fredrik-lindseth/min-bildeling/blob/main/docs/\2)#g; s#\[([^]]+)\]\(([^)]+)\)#\1 (\2)#g'
+}
+
+listing() {
+  local navn sammendrag beskrivelse personvern
+  navn="$(seksjon "$LISTING" Navn)"
+  sammendrag="$(seksjon "$LISTING" Sammendrag)"
+  beskrivelse="$(seksjon "$LISTING" Beskrivelse | uten_markdown)"
+  personvern="$(awk 'NR>1' "$REPO/docs/personvern.md" | awk 'NF {f=1} f' | uten_markdown)"
+  for felt in "$navn" "$sammendrag" "$beskrivelse" "$personvern"; do
+    [ -n "$felt" ] || { echo "Stopper: tom seksjon i $LISTING eller personvern.md" >&2; exit 1; }
+  done
+
+  echo "Oppdaterer listingen..."
+  # AMO gir bare noen få skrivekall i timen før det struper, så det som
+  # alt stemmer, sendes ikke på nytt.
+  local naa onsket
+  # Uten lang= gir AMO oversatte felt som null, og uten
+  # wrap_outgoing_links=false går lenkene via AMO sin videresending.
+  local les="?lang=nb-NO&wrap_outgoing_links=false"
+  naa="$(amo GET "/addons/addon/${GUID}/${les}")"
+  [ "$(kode)" = 200 ] || { echo "Stopper: fant ikke tillegget (HTTP $(kode))" >&2; exit 1; }
+  onsket="$(jq -cn --arg navn "$navn" --arg sammendrag "$sammendrag" --arg beskrivelse "$beskrivelse" '{
+    default_locale: "nb-NO",
+    name: {"nb-NO": $navn},
+    summary: {"nb-NO": $sammendrag},
+    description: {"nb-NO": $beskrivelse},
+    categories: ["other"],
+    homepage: {"nb-NO": "https://github.com/fredrik-lindseth/min-bildeling"},
+    support_email: {"nb-NO": "hei@fredriklindseth.no"}
+  }')"
+  # AMO lagrer teksten som HTML: lister blir <ul>, adresser blir lenker og
+  # linjeskift flyttes. Det som sammenlignes, er derfor bare ordene.
+  if printf '%s' "$naa" | jq -e --argjson o "$onsket" '
+      def ord: (. // "") | gsub("<[^>]+>"; "") | gsub("(^|\n)- "; "") | gsub("\\s"; "");
+      .default_locale == $o.default_locale
+      and .name["nb-NO"] == $o.name["nb-NO"]
+      and .summary["nb-NO"] == $o.summary["nb-NO"]
+      and (.description["nb-NO"] | ord) == ($o.description["nb-NO"] | ord)
+      and .categories == $o.categories
+      and .homepage.url["nb-NO"] == $o.homepage["nb-NO"]
+      and .support_email["nb-NO"] == $o.support_email["nb-NO"]' >/dev/null; then
+    echo "  tekst og kategori stemmer alt"
+  else
+    svar="$(amo PATCH "/addons/addon/${GUID}/" -H 'Content-Type: application/json' -d "$onsket")"
+    [ "$(kode)" = 200 ] || { echo "Stopper: listingen ble ikke oppdatert (HTTP $(kode)): $svar" >&2; exit 1; }
+    echo "  tekst og kategori"
+  fi
+
+  local erklaering
+  erklaering="$(amo GET "/addons/addon/${GUID}/eula_policy/${les}")"
+  # AMO gjør adresser og domener om til lenker, så taggene tas bort før
+  # teksten sammenlignes.
+  if [ "$(kode)" = 200 ] && [ "$(printf '%s' "$erklaering" | jq -r '.privacy_policy["nb-NO"] // "" | gsub("<[^>]+>"; "")')" = "$personvern" ]; then
+    echo "  personvernerklæringen stemmer alt"
+  else
+    svar="$(amo PATCH "/addons/addon/${GUID}/eula_policy/" -H 'Content-Type: application/json' \
+      -d "$(jq -cn --arg p "$personvern" '{privacy_policy: {"nb-NO": $p}}')")"
+    [ "$(kode)" = 200 ] || { echo "Stopper: personvernerklæringen ble ikke lagret (HTTP $(kode)): $svar" >&2; exit 1; }
+    echo "  personvernerklæring"
+  fi
+
+  # Ikonet kan ikke sammenlignes med filen, så det lastes bare opp når
+  # tillegget fortsatt har AMO sitt standardikon.
+  if printf '%s' "$naa" | jq -e '.icon_url | test("/default-")' >/dev/null; then
+    svar="$(amo PATCH "/addons/addon/${GUID}/" -F "icon=@$STATS/icons/listing/icon-256.png")"
+    [ "$(kode)" = 200 ] || { echo "Stopper: ikonet ble ikke lastet opp (HTTP $(kode)): $svar" >&2; exit 1; }
+    echo "  ikon"
+  else
+    echo "  ikonet finnes alt"
+  fi
+  svar="$naa"
+
+  if [ "$(printf '%s' "$svar" | jq '.previews | length')" -gt 0 ]; then
+    echo "  skjermbilder finnes fra før, rører dem ikke"
+    return
+  fi
+  local i=0 bilde
+  for bilde in "${SKJERMBILDER[@]}"; do
+    svar="$(amo POST "/addons/addon/${GUID}/previews/" -F "image=@$REPO/skjermbilder/butikk/${bilde}.png" -F "position=$i")"
+    [ "$(kode)" = 201 ] || { echo "Stopper: skjermbildet $bilde ble ikke lastet opp (HTTP $(kode)): $svar" >&2; exit 1; }
+    i=$((i + 1))
+  done
+  echo "  $i skjermbilder"
+}
+
+echo "AMO-innsending av Min bildeling v${VERSION} (${GUID}), $KANAL"
 echo ""
 
 "$STATS/scripts/package.sh" >/dev/null
@@ -118,16 +236,21 @@ fi
 if [ "$YES" -eq 0 ]; then
   echo ""
   echo "Tørrkjøring. Med --yes ville dette skjedd:"
-  echo "  POST $API/addons/upload/  (upload=zip, channel=unlisted)"
+  echo "  POST $API/addons/upload/  (upload=zip, channel=$KANAL)"
   echo "  GET  $API/addons/upload/<uuid>/  til processed er true og valid er true"
-  echo "  PUT  $API/addons/addon/${GUID}/  (nytt tillegg eller ny versjon, lisens MIT)"
-  echo "  GET  versjonen til filen er signert, og last den ned til $XPI"
+  if [ "$KANAL" = listed ]; then
+    echo "  PATCH listingen fra docs/amo-listing.md, personvern.md, ikon og ${#SKJERMBILDER[@]} skjermbilder"
+    echo "  PUT  $API/addons/addon/${GUID}/  (ny versjon, lisens MIT, notat til revieweren)"
+  else
+    echo "  PUT  $API/addons/addon/${GUID}/  (nytt tillegg eller ny versjon, lisens MIT)"
+    echo "  GET  versjonen til filen er signert, og last den ned til $XPI"
+  fi
   exit 0
 fi
 
 echo ""
 echo "Laster opp..."
-opplasting="$(amo POST /addons/upload/ -F "upload=@${ZIP}" -F "channel=unlisted")"
+opplasting="$(amo POST /addons/upload/ -F "upload=@${ZIP}" -F "channel=$KANAL")"
 [ "$(kode)" = 201 ] || { echo "Stopper: opplastingen feilet (HTTP $(kode)): $opplasting" >&2; exit 1; }
 UUID="$(printf '%s' "$opplasting" | jq -r '.uuid')"
 echo "  uuid $UUID"
@@ -149,16 +272,26 @@ if [ "$(printf '%s' "$status" | jq -r '.valid')" != true ]; then
 fi
 echo "  gyldig ($(printf '%s' "$status" | jq -r '.validation.warnings // 0') advarsler)"
 
+# Listed krever navn, sammendrag og kategori før versjonen kan opprettes.
+[ "$KANAL" = listed ] && listing
+
 # PUT på gecko-id-en oppretter tillegget første gang og legger ellers til
 # en ny versjon, så samme kall dekker begge.
 echo "Oppretter versjonen..."
 svar="$(amo PUT "/addons/addon/${GUID}/" -H 'Content-Type: application/json' \
-  -d "$(jq -cn --arg u "$UUID" '{version: {upload: $u, license: "MIT"}}')")"
+  -d "$(jq -cn --arg u "$UUID" --arg notat "$(seksjon "$LISTING" 'Notes to reviewer')" \
+    '{version: {upload: $u, license: "MIT", approval_notes: $notat}}')")"
 case "$(kode)" in
   200|201|202) ;;
   *) echo "Stopper: versjonen ble ikke opprettet (HTTP $(kode)): $svar" >&2; exit 1 ;;
 esac
-echo "  versjon $VERSION opprettet som unlisted"
+echo "  versjon $VERSION opprettet som $KANAL"
+
+if [ "$KANAL" = listed ]; then
+  echo ""
+  echo "Sendt til review. Status: https://addons.mozilla.org/developers/addon/${GUID}/versions"
+  exit 0
+fi
 
 echo "Venter på signering (opptil ti minutter)..."
 for _ in $(seq 1 60); do
