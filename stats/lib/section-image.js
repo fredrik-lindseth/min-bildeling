@@ -18,8 +18,9 @@ const XHTML_NS = "http://www.w3.org/1999/xhtml";
  * @param {string} options.background  Bakgrunnsfarge, ferdig løst (resolveColor).
  * @param {number} [options.scale=2]   Piksler per CSS-piksel i bildet.
  * @param {number} [options.margin=24] Luft rundt elementet i CSS-piksler.
- *   Uten den kuttes tegn som stikker litt utenfor boksen, som «kr» i
- *   høyrestilte tall helt ytterst.
+ *   Marginen ligger inne i <foreignObject>, så tegn som stikker litt utenfor
+ *   boksen, som «kr» i høyrestilte tall helt ytterst, kommer med i stedet for
+ *   å kuttes i kanten av den.
  * @returns {Promise<HTMLCanvasElement>}
  */
 export async function renderElementImage(element, { background, scale = 2, margin = 24 }) {
@@ -35,10 +36,11 @@ export async function renderElementImage(element, { background, scale = 2, margi
   svg.setAttribute("height", String(height * scale));
   svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
   const foreign = document.createElementNS(SVG_NS, "foreignObject");
-  foreign.setAttribute("x", String(margin));
-  foreign.setAttribute("y", String(margin));
-  foreign.setAttribute("width", String(innerWidth));
-  foreign.setAttribute("height", String(innerHeight));
+  // <foreignObject> klipper alt utenfor seg, så den dekker hele bildet, og
+  // marginen blir margin på klonen.
+  foreign.setAttribute("width", String(width));
+  foreign.setAttribute("height", String(height));
+  clone.style.margin = `${margin}px`;
   if (markerRules.length) {
     const style = document.createElementNS(XHTML_NS, "style");
     style.textContent = markerRules.join("\n");
@@ -61,8 +63,15 @@ export async function renderElementImage(element, { background, scale = 2, margi
   ctx.drawImage(image, 0, 0);
 
   ctx.scale(scale, scale);
-  for (const { source, x, y, w, h } of canvases) {
+  for (const { source, x, y, w, h, clips } of canvases) {
+    ctx.save();
+    for (const c of clips) {
+      ctx.beginPath();
+      ctx.rect(margin + c.x, margin + c.y, c.w, c.h);
+      ctx.clip();
+    }
     ctx.drawImage(source, margin + x, margin + y, w, h);
+    ctx.restore();
   }
   return canvas;
 }
@@ -75,27 +84,58 @@ function snapshot(element) {
   const ignored = [...element.querySelectorAll("[data-export-ignore]")];
   const saved = ignored.map((el) => el.style.getPropertyValue("display"));
   const priority = ignored.map((el) => el.style.getPropertyPriority("display"));
-  for (const el of ignored) el.style.setProperty("display", "none", "important");
+  // Inline stil vinner over stilarket, som ikke bruker !important, og over
+  // [hidden]. Da trengs ikke !important her heller.
+  for (const el of ignored) el.style.setProperty("display", "none");
   try {
     const rect = element.getBoundingClientRect();
     const markerRules = [];
     const clone = cloneWithStyle(element, null, markerRules);
-    // Marginen til elementet hører til siden rundt, ikke til bildet.
-    clone.style.margin = "0";
 
-    // Diagramcanvasene kommer ikke med i SVG-bildet og tegnes oppå, på
-    // plassen de har her.
+    // Diagramcanvasene kommer ikke med i SVG-bildet og tegnes oppå. Klonen
+    // står ikke rullet, så bildet viser alt som scrollLeft og scrollTop 0.
+    // Canvasen tegnes der den ville stått da, klippet til innsiden av
+    // hver forelder som klipper, som .heatmap-wrapper på smal skjerm.
     const canvases = [];
     for (const source of element.querySelectorAll("canvas")) {
       if (source.closest("[hidden]")) continue;
-      const r = source.getBoundingClientRect();
-      if (!r.width || !r.height) continue;
-      canvases.push({ source, x: r.left - rect.left, y: r.top - rect.top, w: r.width, h: r.height });
+      const box = unscrolledBox(source, element, rect);
+      if (!box.w || !box.h) continue;
+      canvases.push({ source, ...box, clips: clipBoxes(source, element, rect) });
     }
     return { rect, clone, markerRules, canvases };
   } finally {
     ignored.forEach((el, i) => el.style.setProperty("display", saved[i], priority[i]));
   }
+}
+
+// Rammen til el relativt til roten, slik den står når alle foreldrene opp
+// til og med roten er rullet helt til start.
+function unscrolledBox(el, root, rootRect) {
+  const r = el.getBoundingClientRect();
+  let x = r.left - rootRect.left;
+  let y = r.top - rootRect.top;
+  for (let a = el.parentElement; a; a = a.parentElement) {
+    x += a.scrollLeft;
+    y += a.scrollTop;
+    if (a === root) break;
+  }
+  return { x, y, w: r.width, h: r.height };
+}
+
+// Innsiden (padding-boksen uten rullefelt) til hver forelder som klipper
+// innholdet sitt, i samme koordinater som unscrolledBox.
+function clipBoxes(el, root, rootRect) {
+  const clips = [];
+  for (let a = el.parentElement; a; a = a.parentElement) {
+    const style = getComputedStyle(a);
+    if (style.overflowX !== "visible" || style.overflowY !== "visible") {
+      const { x, y } = unscrolledBox(a, root, rootRect);
+      clips.push({ x: x + a.clientLeft, y: y + a.clientTop, w: a.clientWidth, h: a.clientHeight });
+    }
+    if (a === root) break;
+  }
+  return clips;
 }
 
 // Egenskaper som er lik både standardverdien for taggen og forelderens
@@ -109,7 +149,9 @@ function cloneWithStyle(source, parentStyle, markerRules) {
   const clone = source instanceof HTMLCanvasElement
     ? document.createElementNS(XHTML_NS, "div")
     : document.createElementNS(XHTML_NS, source.localName);
-  const defaults = source instanceof HTMLCanvasElement ? defaultStyle("div") : defaultStyle(source.localName);
+  const defaults = source instanceof HTMLCanvasElement
+    ? defaultStyle("div")
+    : defaultStyle(source.localName, source instanceof HTMLInputElement ? source.type : "");
 
   const loseWidth = sizedByContent(source, style, parentStyle);
   for (const prop of style) {
@@ -123,6 +165,9 @@ function cloneWithStyle(source, parentStyle, markerRules) {
   // mellomtilstand.
   clone.style.setProperty("transition", "none");
   clone.style.setProperty("animation", "none");
+  // Klonen står alltid ved start, så et rullefelt viser bare en tilstand
+  // bildet ikke har.
+  if (isScrollable(style)) clone.style.setProperty("scrollbar-width", "none");
 
   copyFormState(source, clone);
   if (style.display.includes("list-item")) addMarkerRule(source, clone, markerRules);
@@ -131,7 +176,7 @@ function cloneWithStyle(source, parentStyle, markerRules) {
   if (before) clone.appendChild(before);
   for (const child of source.childNodes) {
     if (child.nodeType === Node.TEXT_NODE) {
-      clone.appendChild(document.createTextNode(child.data));
+      clone.appendChild(document.createTextNode(xmlSafe(child.data)));
     } else if (child.nodeType === Node.ELEMENT_NODE && included(child)) {
       clone.appendChild(cloneWithStyle(child, style, markerRules));
     }
@@ -148,6 +193,9 @@ const SVG_PROPS = [
   "fill", "fill-opacity", "stroke", "stroke-width", "stroke-opacity", "stroke-dasharray",
   "stroke-linecap", "stroke-linejoin", "opacity", "color", "font-family", "font-size",
   "font-weight", "font-variant-numeric", "text-anchor", "dominant-baseline", "visibility",
+  "shape-rendering", "text-rendering", "image-rendering", "fill-rule", "clip-rule",
+  "stroke-dashoffset", "stroke-miterlimit", "paint-order", "vector-effect", "font-style",
+  "letter-spacing",
 ];
 
 function cloneSvg(source, isRoot) {
@@ -155,7 +203,7 @@ function cloneSvg(source, isRoot) {
   const clone = document.createElementNS(SVG_NS, source.localName);
   for (const { name, value } of source.attributes) {
     if (name === "class" || name === "id" || name === "style" || name === "tabindex" || name.startsWith("aria-") || name === "role") continue;
-    clone.setAttribute(name, value);
+    clone.setAttribute(name, xmlSafe(value));
   }
   for (const prop of SVG_PROPS) clone.style.setProperty(prop, style.getPropertyValue(prop));
   if (isRoot) {
@@ -166,7 +214,7 @@ function cloneSvg(source, isRoot) {
   }
   for (const child of source.childNodes) {
     if (child.nodeType === Node.TEXT_NODE) {
-      clone.appendChild(document.createTextNode(child.data));
+      clone.appendChild(document.createTextNode(xmlSafe(child.data)));
     } else if (child instanceof SVGElement && style.display !== "none") {
       if (getComputedStyle(child).display === "none" || child.hasAttribute("data-export-ignore")) continue;
       clone.appendChild(cloneSvg(child, false));
@@ -201,16 +249,18 @@ function copyFormState(source, clone) {
     if (source.type === "checkbox" || source.type === "radio") {
       if (source.checked) clone.setAttribute("checked", "");
     } else {
-      clone.setAttribute("value", source.value);
+      clone.setAttribute("value", xmlSafe(source.value));
     }
   } else if (source instanceof HTMLOptionElement) {
     if (source.selected) clone.setAttribute("selected", "");
   } else if (source instanceof HTMLTextAreaElement) {
-    clone.textContent = source.value;
+    clone.textContent = xmlSafe(source.value);
+  } else if (source instanceof HTMLDetailsElement && source.open) {
+    clone.setAttribute("open", "");
   }
   for (const name of ["type", "start", "reversed", "value", "colspan", "rowspan"]) {
     if (source.hasAttribute(name) && !clone.hasAttribute(name)) {
-      clone.setAttribute(name, source.getAttribute(name));
+      clone.setAttribute(name, xmlSafe(source.getAttribute(name)));
     }
   }
 }
@@ -227,7 +277,7 @@ function pseudoElement(source, pseudo) {
     if (prop.startsWith("--") || prop === "content") continue;
     span.style.setProperty(prop, style.getPropertyValue(prop));
   }
-  span.textContent = text;
+  span.textContent = xmlSafe(text);
   return span;
 }
 
@@ -235,6 +285,22 @@ function contentText(content) {
   if (!content || content === "none" || content === "normal") return null;
   const match = content.match(/^"((?:[^"\\]|\\.)*)"$/);
   return match ? match[1].replace(/\\(.)/g, "$1") : null;
+}
+
+function isScrollable(style) {
+  return ["auto", "scroll"].includes(style.overflowX) || ["auto", "scroll"].includes(style.overflowY);
+}
+
+// Et ensomt surrogathalvdel får encodeURIComponent til å kaste, og
+// kontrolltegn som XML ikke tillater, får bildet til å avvises i decode().
+// Begge kan komme fra brukerens egne tekster og fra API-et.
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+const XML_FORBIDDEN = /[\x00-\x08\x0B\x0C\x0E-\x1F]/g;
+function xmlSafe(text) {
+  const wellFormed = typeof text.toWellFormed === "function"
+    ? text.toWellFormed()
+    : text.replace(LONE_SURROGATE, "\uFFFD");
+  return wellFormed.replace(XML_FORBIDDEN, "");
 }
 
 // Listenummeret har egen farge via ::marker, som ikke kan settes inline.
@@ -274,18 +340,22 @@ function loadSandbox() {
   return sandbox;
 }
 
-function defaultStyle(tag) {
-  let defaults = defaultsByTag.get(tag);
+// Input får nøkkel med type: en avkrysningsboks har andre standardmarger
+// enn et tekstfelt.
+function defaultStyle(tag, type = "") {
+  const key = type ? `${tag}[type=${type}]` : tag;
+  let defaults = defaultsByTag.get(key);
   if (defaults) return defaults;
   // loadSandbox() er ferdig før snapshot() kjører, så iframen finnes her.
   const frame = sandboxFrame;
   const doc = frame.contentDocument;
   const el = doc.createElement(tag);
+  if (type) el.setAttribute("type", type);
   doc.body.appendChild(el);
   const style = frame.contentWindow.getComputedStyle(el);
   defaults = {};
   for (const prop of style) defaults[prop] = style.getPropertyValue(prop);
   el.remove();
-  defaultsByTag.set(tag, defaults);
+  defaultsByTag.set(key, defaults);
   return defaults;
 }
