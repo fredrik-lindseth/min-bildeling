@@ -29,12 +29,11 @@ ikke() { echo "FEIL $1"; FEILET=1; }
 GECKO_ID="$(sed -nE 's/^ *"id" *: *"([^"]+)".*/\1/p' "$STATS/manifest.json" | head -1)"
 [ -n "$GECKO_ID" ] || { echo "Fant ikke gecko-id i $STATS/manifest.json" >&2; exit 1; }
 
-# Liten, ren pakke med ekte vendor-filer, så testen ikke faller på
-# uavhengige feil i resten av koden.
+# Liten, ren pakke, så testen ikke faller på uavhengige feil i resten av
+# koden. Den har ingen vendor/, som den ekte pakken.
 ren_pakke() {
   local d="$1"
-  mkdir -p "$d/lib" "$d/vendor"
-  cp "$STATS"/vendor/* "$d/vendor/"
+  mkdir -p "$d/lib"
   cat > "$d/manifest.json" <<EOF
 {
   "manifest_version": 3,
@@ -139,11 +138,24 @@ forvent_funn "svg" "$TMP/sak" "ikon.svg: svg-kilde"
 sak; mkdir -p "$TMP/sak/icons/listing"; echo 'x' > "$TMP/sak/icons/listing/a.png"
 forvent_funn "listing" "$TMP/sak" "icons/listing/a.png: listing-materiale"
 
-sak; echo '/* smuglet */' >> "$TMP/sak/vendor/chart.min.js"
-forvent_funn "endret vendor-fil" "$TMP/sak" "vendor/chart.min.js: sjekksummen stemmer ikke"
-
-sak; echo 'x' > "$TMP/sak/vendor/ny.js"
+sak; mkdir -p "$TMP/sak/vendor"; echo 'x' > "$TMP/sak/vendor/ny.js"
 forvent_funn "ukjent vendor-fil" "$TMP/sak" "vendor/ny.js: vendor-fil uten sjekksum"
+
+# Med tredjepartskode i pakken: en egen sjekksumliste for et oppdiktet bibliotek.
+export BILDELERINGEN_VENDOR_SUMS="$TMP/vendor.sha256"
+sak; mkdir -p "$TMP/sak/vendor"; echo 'export const lib = 1;' > "$TMP/sak/vendor/lib.js"
+(cd "$TMP/sak" && shasum -a 256 vendor/lib.js) > "$BILDELERINGEN_VENDOR_SUMS"
+if "$VAKT" "$TMP/sak" >/dev/null 2>&1; then
+  ok "vendor-fil med riktig sjekksum"
+else
+  ikke "vendor-fil med riktig sjekksum"
+fi
+echo '/* smuglet */' >> "$TMP/sak/vendor/lib.js"
+forvent_funn "endret vendor-fil" "$TMP/sak" "vendor/lib.js: sjekksummen stemmer ikke"
+
+sak
+forvent_funn "vendor-fil i lista mangler" "$TMP/sak" "vendor/lib.js: står i vendor.sha256, men mangler i pakken"
+unset BILDELERINGEN_VENDOR_SUMS
 
 sak; printf '.knapp {\n  color: #fff;\n}\n' >> "$TMP/sak/lib/stil.css"
 forvent_funn "farge utenfor :root" "$TMP/sak" "lib/stil.css:11: farge utenfor :root"

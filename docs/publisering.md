@@ -14,9 +14,9 @@ Begge butikkene får samme løp: installert og sjekket i egen nettleser før den
 
 Det gir `stats/dist/min-bildeling-firefox-v<versjon>.zip` til Firefox og `-chrome-v<versjon>.zip` til Chrome, pluss den utpakkede Chrome-utgaven i `stats/dist/chrome/`. Chrome-manifestet lages av `chrome-manifest.mjs` fra `stats/manifest.json`, som er eneste kilde. `manifest.json` er skrevet for Firefox: bakgrunnen står bare som `background.scripts`, fordi Firefox ignorerer `service_worker` og AMO-validatoren varsler om den, og `gecko_android.strict_min_version` er 142 fordi `data_collection_permissions` kom i Firefox for Android 142. Desktop står på 140. `chrome-manifest.mjs` gjør første script om til `service_worker` og fjerner `browser_specific_settings` og `theme_icons`.
 
-Byggevakten `sjekk-pakke.sh` går over begge zip-ene og sletter dem ved funn. Den ser etter persondata, rot fra utviklingen, endrede vendor-filer og manglende manifestkrav, og melder fil og linje uten innholdet. Navn, adresser og stedsnavn står bare i `~/.config/bildeleringen/persondata.txt`, én regex per linje, aldri i repoet. Ny vendor-versjon krever ny `stats/scripts/vendor.sha256`.
+Byggevakten `sjekk-pakke.sh` går over begge zip-ene og sletter dem ved funn. Den ser etter persondata, rot fra utviklingen, endrede vendor-filer og manglende manifestkrav, og melder fil og linje uten innholdet. Navn, adresser og stedsnavn står bare i `~/.config/bildeleringen/persondata.txt`, én regex per linje, aldri i repoet. Pakken har ingen tredjepartskode, så `stats/scripts/vendor.sha256` er tom, og en fil i `vendor/` stopper pakken. Kommer det et bibliotek, legges sjekksummen inn der.
 
-Etter vakten validerer `valider.sh` pakkene: `addons-linter` 10.15.0 på Firefox-zip-en og en lasting i hodeløs Chrome for Chrome-utgaven. Eneste godtatte advarsel er `innerHTML` i `vendor/html2canvas.min.js`. Ny advarsel rettes i koden, eller føres i `TILLATT` i `valider.sh` med en grunn som tåler at revieweren leser den. Feiler valideringen, blir pakkene liggende til undersøkelse, men `package.sh` feiler, og da stopper også `release.sh`. `--uten-validering` er for bygg uten nett, ikke for innsending.
+Etter vakten validerer `valider.sh` pakkene: `addons-linter` 10.15.0 på Firefox-zip-en og en lasting i hodeløs Chrome for Chrome-utgaven. Ingen advarsler er godtatt. Ny advarsel rettes i koden, eller føres i `TILLATT` i `valider.sh` med en grunn som tåler at revieweren leser den. Feiler valideringen, blir pakkene liggende til undersøkelse, men `package.sh` feiler, og da stopper også `release.sh`. `--uten-validering` er for bygg uten nett, ikke for innsending.
 
 ## AMO
 
@@ -25,11 +25,12 @@ Lag API-nøkler på [addons.mozilla.org/developers/addon/api/key/](https://addon
 ```bash
 ./stats/scripts/amo-upload.sh          # tørrkjøring
 ./stats/scripts/amo-upload.sh --yes    # sender inn som unlisted og henter den signerte xpi-en
+./stats/scripts/amo-upload.sh --listed --yes    # sender inn som listed, søkbar etter review
 ```
 
 Xpi-en havner i `stats/dist/min-bildeling-v<versjon>-signert.xpi` og blir liggende når `package.sh` kjører på nytt. Blir den ikke signert innen ti minutter, hent den fra [utviklersiden](https://addons.mozilla.org/developers/addons). Lim notatet til reviewer fra [amo-listing.md](amo-listing.md) inn under «Notes to Reviewer».
 
-For å bli listed sendes en ny versjon inn i kanalen listed. Teksten står i [amo-listing.md](amo-listing.md), personvernerklæringen i [personvern.md](personvern.md), ikonet i `stats/icons/listing/icon-256.png`. Listed får strengere review, ofte for hånd. Unlisted oppdateres ved å installere ny xpi.
+Unlisted blir aldri søkbar av seg selv. Det er bare signering, og ingen review venter. Søkbar blir tillegget først når en versjon sendes inn med `--listed`. Versjonsnummeret må være nytt, for AMO godtar ikke samme nummer i begge kanalene. Med `--listed` oppdaterer scriptet også listingen over API-et: navn, sammendrag, beskrivelse, kategori og notatet til revieweren fra [amo-listing.md](amo-listing.md), personvernerklæringen fra [personvern.md](personvern.md), ikonet `stats/icons/listing/icon-256.png` og seks skjermbilder fra `skjermbilder/butikk/`, men bare hvis tillegget ikke har skjermbilder fra før. AMO gir bare noen få skrivekall i timen før det struper (HTTP 429, scriptet venter og prøver igjen), så scriptet leser listingen først og sender bare det som er endret. Ikonet lastes bare opp når tillegget har AMO sitt standardikon. Listed får strengere review, ofte for hånd, og scriptet venter ikke på den. Fra 1.0.3 sendes alle versjoner som listed. Unlisted oppdateres ved å installere ny xpi.
 
 ## Chrome Web Store
 

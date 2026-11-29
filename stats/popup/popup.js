@@ -1,5 +1,5 @@
 import { currentMonthStats, monthlyCosts, usagePatterns } from "../lib/stats.js";
-import { createMonthBars } from "../lib/chart-helpers.js";
+import { drawChart } from "../lib/charts.js";
 import { formatNOK, formatSyncTime } from "../lib/formatters.js";
 import { estimateOwnershipCost } from "../lib/ownership-cost.js";
 import {
@@ -29,7 +29,7 @@ const spendLastMonth = document.getElementById("spend-last-month");
 const tripsThisMonth = document.getElementById("trips-this-month");
 const avgCost = document.getElementById("avg-cost");
 const mostUsedCar = document.getElementById("most-used-car");
-const monthsCanvas = document.getElementById("months-chart");
+const monthsChartEl = document.getElementById("months-chart");
 const syncBtn = document.getElementById("sync-btn");
 const lastSyncedEl = document.getElementById("last-synced");
 const dashboardLink = document.getElementById("dashboard-link");
@@ -155,10 +155,6 @@ function renderStats(reservations, tripHistory = { complete: true }) {
 // De seks siste kalendermånedene, med 0 for måneder uten turer, så søylene
 // står for faktiske måneder og ikke bare dem som har data.
 function renderLastSixMonths(monthly) {
-  if (monthsChart) {
-    monthsChart.destroy();
-    monthsChart = null;
-  }
   const totals = new Map(monthly.map((m) => [m.month, m.total]));
   const now = new Date();
   const labels = [];
@@ -169,11 +165,15 @@ function renderLastSixMonths(monthly) {
     labels.push(MONTH_SHORT[d.getMonth()]);
     values.push(Math.round(totals.get(key) || 0));
   }
-  monthsCanvas.setAttribute(
-    "aria-label",
-    `Siste 6 måneder: ${labels.map((l, i) => `${l} ${formatAmount.format(values[i])} kr`).join(", ")}`
-  );
-  monthsChart = createMonthBars(monthsCanvas, labels, values, (v) => formatAmount.format(v));
+  // Beløpet står over hver søyle, så tallene kan leses uten hover, og
+  // popupen har verken verdiakse eller tooltip.
+  monthsChart = drawChart(monthsChart, monthsChartEl, {
+    type: "bar",
+    labels,
+    series: [{ data: values, color: "--color-chart-1" }],
+    valueLabels: (v) => formatAmount.format(v),
+    ariaLabel: `Siste 6 måneder: ${labels.map((l, i) => `${l} ${formatAmount.format(values[i])} kr`).join(", ")}`,
+  });
 }
 
 // Wrap sendMessage med timeout + tydelig feil. Background-scriptet kan være

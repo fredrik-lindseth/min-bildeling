@@ -215,6 +215,20 @@ export function transportSummary(transportData, sharingStats, { year, organizati
   return { modes, totals };
 }
 
+/**
+ * Radene i «Per transportmiddel»: hvert transportmiddel med kostnad, utslipp
+ * eller kilometer, dyrest først og så flest km. Sykkel og gange har bare km
+ * og skal stå i tabellen selv om de ikke får en skive i donutene.
+ *
+ * @param {Object} modes  `modes` fra transportSummary()
+ * @returns {Array<[string, Object]>}  [nøkkel, transportmiddel]
+ */
+export function transportTableRows(modes) {
+  return Object.entries(modes)
+    .filter(([, m]) => m.cost > 0 || m.co2Kg > 0 || m.km > 0)
+    .sort(([, a], [, b]) => b.cost - a.cost || b.km - a.km);
+}
+
 // ---------------------------------------------------------------------------
 // Slik beregnes det
 // ---------------------------------------------------------------------------

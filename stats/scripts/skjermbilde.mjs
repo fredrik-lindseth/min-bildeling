@@ -85,7 +85,7 @@ function send(method, params = {}) {
 }
 
 // Venter til siden har tegnet to hele rammer etter load. Diagrammer som
-// Chart.js retter opp ved ResizeObserver, blir da ferdige før bildet tas.
+// tegnes på nytt ved ResizeObserver, blir da ferdige før bildet tas.
 const SETTLE = `new Promise((resolve) =>
   document.fonts.ready.then(() =>
     requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))))`;

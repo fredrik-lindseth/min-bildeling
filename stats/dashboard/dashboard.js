@@ -19,14 +19,14 @@ import {
 } from "../lib/stats.js";
 
 import { renderMethodPanel } from "../lib/method-panel.js";
+import { renderElementImage } from "../lib/section-image.js";
+import { describeHeatmap } from "../lib/chart-description.js";
 
 import {
   drawChart,
   barChartConfig,
   lineChartConfig,
   resolveColor,
-  applyChartTheme,
-  axes,
   onColorSchemeChange,
 } from "../lib/chart-helpers.js";
 
@@ -86,6 +86,7 @@ import {
   saveTransportData,
   transportSummary,
   hasTransportEntries,
+  transportTableRows,
   TRANSPORT_METHOD,
 } from "../lib/transport.js";
 
@@ -98,10 +99,6 @@ const storage = demo ? demo.storage : extensionStorage;
 
 // ---------- Diagramfarger ----------
 
-applyChartTheme();
-// Høyden kommer fra .chart-frame i CSS-en, ikke fra bredden.
-Chart.defaults.maintainAspectRatio = false;
-
 // Varmekartet bruker én kulør i fem trinn, fra sunken til accent. Trinnene
 // blandes i CSS, så det finnes ingen fargeverdier her.
 const HEAT_STEPS = [0, 25, 50, 75, 100].map(
@@ -111,31 +108,14 @@ const HEAT_STEPS = [0, 25, 50, 75, 100].map(
 // Annet i Turkategorier og egen bil i Transport er ikke chart-farger.
 const NEUTRAL_SERIES = "--color-border-strong";
 
-function chartColor(n) {
-  return resolveColor(`--color-chart-${n}`);
-}
-
-// Kakestykker skilles med 2 px strek i flatefargen.
-function doughnutDataset(data, colors) {
+// Smultringene har forklaringen til høyre og andelen i tooltipen.
+function donutConfig(labels, values, colors, formatValue) {
   return {
-    data,
-    backgroundColor: colors,
-    borderColor: resolveColor("--color-surface"),
-    borderWidth: 2,
-  };
-}
-
-function doughnutOptions(label) {
-  return {
-    responsive: true,
-    cutout: "55%",
-    plugins: {
-      legend: {
-        position: "right",
-        labels: { boxWidth: 12, boxHeight: 12, color: resolveColor("--color-text-secondary") },
-      },
-      tooltip: { callbacks: { label } },
-    },
+    type: "donut",
+    labels,
+    values,
+    colors,
+    tooltip: (value, { label, total }) => `${label}: ${formatValue(value)} (${Math.round((value / total) * 100)} %)`,
   };
 }
 
@@ -243,11 +223,11 @@ function updateHeaderMeta(reservations, lastSync) {
 // «Foreløpige tall» i docs/design.md. Demomodus har alltid alt.
 let tripHistory = { complete: true, done: 0, total: 0 };
 
-// ---------- Chart instances (for cleanup) ----------
+// ---------- Diagrammene, så de kan oppdateres og fjernes ----------
 const charts = {};
 
-function draw(name, canvas, config) {
-  charts[name] = drawChart(charts[name], canvas, config);
+function draw(name, container, config) {
+  charts[name] = drawChart(charts[name], container, config);
 }
 
 // For diagrammer som forsvinner fordi det ikke lenger er data å vise.
@@ -578,6 +558,8 @@ function renderUsage(reservations) {
  * Draw heatmap with day/hour labels on the canvas directly.
  */
 function renderHeatmapWithLabels(canvas, heatmapData) {
+  canvas.setAttribute("role", "img");
+  canvas.setAttribute("aria-label", describeHeatmap(heatmapData));
   const ctx = canvas.getContext("2d");
   const dpr = window.devicePixelRatio || 1;
 
@@ -636,9 +618,8 @@ function renderHeatmapWithLabels(canvas, heatmapData) {
     }
   }
 
-  // Forklaringen under får de samme fem trinnene som ferdige farger. Står
-  // color-mix() igjen i stilen, stopper html2canvas på color(srgb …) og
-  // «Last ned bilde» feiler for hele seksjonen.
+  // Forklaringen under får de samme fem trinnene som rutenettet, så de to
+  // alltid stemmer overens.
   document.querySelectorAll(".heatmap-legend__scale span").forEach((el, i) => {
     el.style.backgroundColor = steps[i];
   });
@@ -716,10 +697,11 @@ function renderBookingPatterns(reservations) {
   // Lead time histogram
   const distLabels = patterns.distribution.map((b) => b.label);
   const distData = patterns.distribution.map((b) => b.count);
-  // Sju faste intervaller: alle etikettene skal stå, også når de er trange.
-  const leadConfig = barChartConfig(distLabels, distData, "Turer", { yTitle: "Antall" });
-  leadConfig.options.scales.x.ticks = { ...leadConfig.options.scales.x.ticks, autoSkip: false };
-  draw("leadTime", $("lead-time-chart"), leadConfig);
+  // Sju faste intervaller: alle etikettene skal stå, på to linjer når de er trange.
+  draw("leadTime", $("lead-time-chart"), {
+    ...barChartConfig(distLabels, distData, "Turer", { yTitle: "Antall" }),
+    allLabels: true,
+  });
 
   // Top stations (top 10, resten samlet som "Andre")
   const TOP_N = 10;
@@ -733,34 +715,9 @@ function renderBookingPatterns(reservations) {
   }
 
   draw("topStations", $("top-stations-chart"), {
-    type: "bar",
-    data: {
-      labels: stationLabels,
-      datasets: [
-        {
-          label: "Turer",
-          data: stationData,
-          backgroundColor: chartColor(1),
-        },
-      ],
-    },
-    options: {
-      indexAxis: "y",
-      responsive: true,
-      plugins: {
-        legend: { display: false },
-        tooltip: {
-          callbacks: {
-            label: (ctx) => `${formatKm.format(ctx.parsed.x)} turer`,
-          },
-        },
-      },
-      scales: (() => {
-        const scales = axes({ yTitle: "Antall turer", horizontal: true });
-        scales.x.ticks.precision = 0;
-        return scales;
-      })(),
-    },
+    ...barChartConfig(stationLabels, stationData, "Turer", { yTitle: "Antall turer" }),
+    horizontal: true,
+    tooltip: (value) => formatTrips(value),
   });
 
   renderMethodPanel($("booking-method-detail"), BOOKING_METHOD, { idPrefix: "booking-metode" });
@@ -910,7 +867,6 @@ function renderYearTable(summaries) {
 }
 
 function renderYearOverYear(reservations, yearly) {
-  const canvas = $("yoy-chart");
 
   // Build datasets per year, indexed by month 0-11
   // Siste år er fylt i chart-1. Årene før er hule søyler med 2 px kant, så
@@ -937,15 +893,7 @@ function renderYearOverYear(reservations, yearly) {
     const token = isLatest
       ? "--color-chart-1"
       : `--color-chart-${hollowOrder[(stepsBack - 1) % hollowOrder.length]}`;
-    const color = resolveColor(token);
-    datasets.push({
-      label: String(year),
-      data: byMonth,
-      backgroundColor: isLatest ? color : "transparent",
-      borderColor: color,
-      borderWidth: isLatest ? 0 : 2,
-      borderRadius: 0,
-    });
+    datasets.push({ label: String(year), data: byMonth, color: token, hollow: !isLatest });
 
     const item = document.createElement("span");
     const key = document.createElement("span");
@@ -956,30 +904,16 @@ function renderYearOverYear(reservations, yearly) {
     legend.append(item);
   }
 
-  draw("yoy", canvas, {
+  draw("yoy", $("yoy-chart"), {
     type: "bar",
-    data: {
-      labels: MONTH_NAMES,
-      datasets,
-    },
-    options: {
-      responsive: true,
-      plugins: {
-        legend: { display: false },
-        tooltip: {
-          callbacks: {
-            label: (ctx) => `${ctx.dataset.label}: ${formatNOK.format(ctx.parsed.y)}`,
-          },
-        },
-      },
-      scales: axes({ yTitle: "Kr" }),
-    },
+    labels: MONTH_NAMES,
+    series: datasets,
+    valueTitle: "Kr",
+    tooltip: (value, { series }) => `${series.label}: ${formatNOK.format(value)}`,
   });
 }
 
 function renderRollingAverage(monthly) {
-  const canvas = $("rolling-avg-chart");
-
   if (monthly.length < 3) return;
 
   const labels = [];
@@ -992,11 +926,10 @@ function renderRollingAverage(monthly) {
     data.push(Math.round(avg));
   }
 
-  draw("rollingAvg", canvas, lineChartConfig(labels, data, "Snitt tre måneder", { yTitle: "Kr" }));
+  draw("rollingAvg", $("rolling-avg-chart"), lineChartConfig(labels, data, "Snitt tre måneder", { yTitle: "Kr" }));
 }
 
 function renderSeasonalComparison(reservations, yearly) {
-  const canvas = $("seasonal-chart");
   const valid = filterValid(reservations);
 
   // Average cost per month across all years
@@ -1013,7 +946,7 @@ function renderSeasonalComparison(reservations, yearly) {
     monthCounts[i] > 0 ? Math.round(total / yearly.length) : 0
   );
 
-  draw("seasonal", canvas, barChartConfig(MONTH_NAMES_FULL, avgPerMonth, "Snitt månedskostnad", { yTitle: "Kr" }));
+  draw("seasonal", $("seasonal-chart"), barChartConfig(MONTH_NAMES_FULL, avgPerMonth, "Snitt månedskostnad", { yTitle: "Kr" }));
 }
 
 // ---------- Rendering: Section 5 - Bilregnestykket ----------
@@ -1065,31 +998,9 @@ function renderOwnership(reservations) {
   ];
   // Én serie, én farge. Etikettene på aksen sier hva søylene er.
   draw("ownershipBreakdown", $("ownership-breakdown-chart"), {
-    type: "bar",
-    data: {
-      labels: breakdownLabels,
-      datasets: [{
-        label: "Kostnad",
-        data: breakdownData,
-        backgroundColor: chartColor(1),
-      }],
-    },
-    options: {
-      indexAxis: "y",
-      responsive: true,
-      plugins: {
-        legend: { display: false },
-        tooltip: {
-          callbacks: {
-            label: (ctx) => {
-              const val = new Intl.NumberFormat("nb-NO").format(ctx.parsed.x);
-              return `${val} kr`;
-            },
-          },
-        },
-      },
-      scales: axes({ yTitle: "Kr", horizontal: true }),
-    },
+    ...barChartConfig(breakdownLabels, breakdownData, "Kostnad", { yTitle: "Kr" }),
+    horizontal: true,
+    tooltip: (value) => formatNOK.format(value),
   });
 
   $("comparison-note").textContent =
@@ -1159,22 +1070,14 @@ function renderCategoryOverview(reservations, savedCategories, keywords, categor
     const shown = sorted.length > MAX_SLICES ? sorted.slice(0, MAX_SLICES) : sorted;
     const labels = shown.map(([, v]) => v.label);
     const data = shown.map(([, v]) => v.totalCost);
-    const colors = shown.map((_, i) => chartColor(i + 1));
+    const colors = shown.map((_, i) => `--color-chart-${i + 1}`);
     if (sorted.length > MAX_SLICES) {
       labels.push("Øvrige");
       data.push(sorted.slice(MAX_SLICES).reduce((sum, [, v]) => sum + v.totalCost, 0));
-      colors.push(resolveColor(NEUTRAL_SERIES));
+      colors.push(NEUTRAL_SERIES);
     }
 
-    draw("categoryDonut", $("category-donut-chart"), {
-      type: "doughnut",
-      data: { labels, datasets: [doughnutDataset(data, colors)] },
-      options: doughnutOptions((ctx) => {
-        const val = formatNOK.format(ctx.parsed);
-        const pct = Math.round((ctx.parsed / data.reduce((a, b) => a + b, 0)) * 100);
-        return `${ctx.label}: ${val} (${pct} %)`;
-      }),
-    });
+    draw("categoryDonut", $("category-donut-chart"), donutConfig(labels, data, colors, (v) => formatNOK.format(v)));
   }
 
   const tableEl = $("category-table");
@@ -1325,6 +1228,8 @@ function tripRow(r, savedKey, match, options) {
     el("span", { className: "trip-row__source", text: tripSourceText(savedKey, match) }),
     el("select", {
       className: "field trip-row__select",
+      // Navnet er bare for nettleserens skjemasjekk. Valget lagres via data-id.
+      name: `trip-category-${r.id}`,
       dataset: { id: String(r.id) },
       "aria-label": `Kategori for turen ${date}`,
       "aria-describedby": notesId,
@@ -1846,8 +1751,8 @@ function renderAverageCarComparison(reservations) {
 // ---------- Rendering: Section 8 - Min transport ----------
 
 let transportYear = null;
-// Skjemaet åpnet med «Legg inn tall» for et år uten tall. Står over
-// gjentegningen under synk, men lukkes når året byttes.
+// Skjemaet åpnet med «Endre tall» eller «Legg inn tall». Står over
+// gjentegningen under synk, men lukkes når året byttes og etter lagring.
 let transportFormOpen = false;
 // Året og de lagrede tallene skjemaet sist ble bygget fra. renderAll kjøres
 // hvert andre sekund under synk, og et nytt skjema ville kastet det brukeren
@@ -1970,21 +1875,27 @@ const TRANSPORT_CHART_COLORS = {
   sykkel: NEUTRAL_SERIES,
 };
 
-// Et år uten tall vises som én linje med knapp, ikke som et tomt skjema og
-// en oppsummering der bildelingen er 100 %.
+// Et år med tall viser resultatene først og skjemaet bak «Endre tall». Et år
+// uten tall vises som én linje med knapp, ikke som et tomt skjema og en
+// oppsummering der bildelingen er 100 %.
 function showTransportYear(reservations, savedData, year) {
   const entries = hasTransportEntries(savedData?.[year]);
-  const formShown = entries || transportFormOpen;
-  $("transport-entry").hidden = !formShown;
-  $("transport-empty").hidden = formShown;
+  $("transport-entry").hidden = !transportFormOpen;
+  $("transport-edit").hidden = !entries;
+  $("transport-edit").setAttribute("aria-expanded", String(transportFormOpen));
+  $("transport-empty").hidden = entries || transportFormOpen;
   $("transport-open").hidden = false;
-  // Knappen vises bare når skjemaet er lukket, så den skal ikke si at
-  // skjemaet er åpent fordi året har tall.
   $("transport-open").setAttribute("aria-expanded", String(transportFormOpen));
-  if (!formShown) {
+  if (!entries && !transportFormOpen) {
     setText("transport-empty-text", `Legg inn taxi, buss og fly for ${year} for å se hele transportregnskapet.`);
   }
   renderTransportSummary(reservations, savedData, year);
+}
+
+// «Lagret» står ved resultatene til skjemaet åpnes igjen eller året byttes.
+function clearTransportStatus() {
+  $("transport-save-status").textContent = "";
+  $("transport-form-status").textContent = "";
 }
 
 async function renderTransport(reservations) {
@@ -2024,17 +1935,36 @@ async function renderTransport(reservations) {
   select.onchange = async () => {
     transportYear = Number(select.value);
     transportFormOpen = false;
-    $("transport-save-status").textContent = "";
+    clearTransportStatus();
     const freshData = await loadTransportData(storage);
     ensureTransportForm(transportYear, freshData);
     showTransportYear(reservations, freshData, transportYear);
   };
 
+  // «Legg inn tall» forsvinner når skjemaet åpnes, så fokus flyttes til
+  // første felt. «Endre tall» blir stående og beholder fokus.
   $("transport-open").onclick = async () => {
     transportFormOpen = true;
+    clearTransportStatus();
     showTransportYear(reservations, await loadTransportData(storage), transportYear);
     $("transport-fields").querySelector("input, select")?.focus();
   };
+
+  // Lukkes skjemaet uten å lagre, bygges det fra de lagrede tallene, som ved
+  // årsbytte. Ellers ville neste åpning vist tall resultatene ikke bygger på.
+  $("transport-edit").onclick = async () => {
+    transportFormOpen = !transportFormOpen;
+    clearTransportStatus();
+    const freshData = await loadTransportData(storage);
+    if (!transportFormOpen) {
+      buildTransportForm(transportYear, freshData);
+      transportFormSource = transportFormSourceKey(transportYear, freshData);
+    }
+    showTransportYear(reservations, freshData, transportYear);
+  };
+
+  // Som i de andre skjemaene forsvinner meldingen når et felt endres.
+  $("transport-form").oninput = clearTransportStatus;
 
   // Form submit handler
   $("transport-form").onsubmit = async (e) => {
@@ -2064,10 +1994,15 @@ async function renderTransport(reservations) {
     // opptegning bygd skjemaet på nytt og tatt fokus fra brukeren.
     transportFormSource = transportFormSourceKey(transportYear, freshData);
 
-    // Skjemaet blir stående, også når året ble tømt, så «Lagret» kan leses.
-    transportFormOpen = true;
+    // Skjemaet lukkes, og «Lagret» står ved årsvalget over resultatene, eller
+    // over linjen for tomt år når året ble tømt. Lagre-knappen forsvinner med
+    // skjemaet, så fokus flyttes til knappen som åpner det igjen.
+    transportFormOpen = false;
+    clearTransportStatus();
     $("transport-save-status").textContent = "Lagret";
     showTransportYear(reservations, freshData, transportYear);
+    const reopen = hasTransportEntries(yearData) ? $("transport-edit") : $("transport-open");
+    reopen.focus();
   };
 
   // «Tøm feltene» tømmer alle input-felt (men lagrer ikke før bruker
@@ -2075,8 +2010,8 @@ async function renderTransport(reservations) {
   $("transport-reset").onclick = () => {
     const inputs = document.querySelectorAll("#transport-fields input");
     for (const input of inputs) input.value = "";
-    const status = $("transport-save-status");
-    status.textContent = "Trykk Lagre for å slette";
+    $("transport-save-status").textContent = "";
+    $("transport-form-status").textContent = "Trykk Lagre for å slette";
   };
 }
 
@@ -2119,32 +2054,21 @@ function renderTransportSummary(reservations, savedData, year) {
     setText("transport-sharing-pct", "\u2013");
   }
 
-  // Sort modes by cost descending for charts and table
-  const sortedModes = Object.entries(summary.modes)
-    .filter(([, m]) => m.cost > 0 || m.co2Kg > 0)
-    .sort(([, a], [, b]) => b.cost - a.cost);
+  // Dyrest først. Donutene tar bare med skivene som har et tall, tabellen
+  // også sykkel og gange med bare km.
+  const sortedModes = transportTableRows(summary.modes);
 
   // Cost donut chart
   if (!sortedModes.some(([, m]) => m.cost > 0)) {
     destroyChart("transportCost");
   } else {
     const costEntries = sortedModes.filter(([, m]) => m.cost > 0);
-    draw("transportCost", $("transport-cost-chart"), {
-      type: "doughnut",
-      data: {
-        labels: costEntries.map(([, m]) => m.label),
-        datasets: [doughnutDataset(
-          costEntries.map(([, m]) => m.cost),
-          costEntries.map(([key]) => resolveColor(TRANSPORT_CHART_COLORS[key] || "--color-chart-1"))
-        )],
-      },
-      options: doughnutOptions((ctx) => {
-        const val = formatNOK.format(ctx.parsed);
-        const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
-        const pct = Math.round((ctx.parsed / total) * 100);
-        return `${ctx.label}: ${val} (${pct} %)`;
-      }),
-    });
+    draw("transportCost", $("transport-cost-chart"), donutConfig(
+      costEntries.map(([, m]) => m.label),
+      costEntries.map(([, m]) => m.cost),
+      costEntries.map(([key]) => TRANSPORT_CHART_COLORS[key] || "--color-chart-1"),
+      (v) => formatNOK.format(v),
+    ));
   }
 
   // CO2 donut chart
@@ -2152,33 +2076,31 @@ function renderTransportSummary(reservations, savedData, year) {
     destroyChart("transportCO2");
   } else {
     const co2Entries = sortedModes.filter(([, m]) => m.co2Kg > 0);
-    draw("transportCO2", $("transport-co2-chart"), {
-      type: "doughnut",
-      data: {
-        labels: co2Entries.map(([, m]) => m.label),
-        datasets: [doughnutDataset(
-          co2Entries.map(([, m]) => Math.round(m.co2Kg)),
-          co2Entries.map(([key]) => resolveColor(TRANSPORT_CHART_COLORS[key] || "--color-chart-1"))
-        )],
-      },
-      options: doughnutOptions((ctx) => {
-        const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
-        const pct = Math.round((ctx.parsed / total) * 100);
-        return `${ctx.label}: ca. ${formatKm.format(ctx.parsed)} kg (${pct} %)`;
-      }),
-    });
+    draw("transportCO2", $("transport-co2-chart"), donutConfig(
+      co2Entries.map(([, m]) => m.label),
+      co2Entries.map(([, m]) => Math.round(m.co2Kg)),
+      co2Entries.map(([key]) => TRANSPORT_CHART_COLORS[key] || "--color-chart-1"),
+      (v) => `ca. ${formatKm.format(v)} kg`,
+    ));
   }
 
-  // Tabellen, sortert etter kostnad, høyest først
+  // Tabellen, sortert etter kostnad, høyest først. Uten km finnes ikke noe
+  // utslipp å regne, og cellen får «–». Med km og en faktor på 0 (sykkel,
+  // elbil, drosje etter nullutslippskravet) er 0 kg et svar, ikke et hull.
   const tableEl = $("transport-table");
   tableEl.replaceChildren(...sortedModes.map(([, mode]) => tableRow(
     mode.label,
-    formatNOK.format(mode.cost),
-    `ca. ${formatKm.format(Math.round(mode.co2Kg))} kg`,
-    `${formatKm.format(mode.km)} km`,
+    mode.cost > 0 ? formatNOK.format(mode.cost) : missingStat("kostnad"),
+    transportCO2Cell(mode),
+    mode.km > 0 ? `${formatKm.format(mode.km)} km` : missingStat("km"),
   )));
 
   renderMethodPanel($("transport-method-detail"), TRANSPORT_METHOD, { idPrefix: "transport-metode" });
+}
+
+function transportCO2Cell(mode) {
+  if (mode.co2Kg > 0) return `ca. ${formatKm.format(Math.round(mode.co2Kg))} kg`;
+  return mode.km > 0 ? "0 kg" : missingStat("CO\u2082");
 }
 
 // ---------- Utility ----------
@@ -2192,20 +2114,30 @@ function rankedItem(name, value) {
 }
 
 // Rad i tabellene for kategori, drivstoff og transport: navn og så tallene.
+// Et tall kan også være en ferdig node, som «–» fra missingStat().
 function tableRow(name, ...stats) {
   return el("div", { className: "table-row" },
     el("span", { className: "table-row__name", text: name }),
-    ...stats.map((stat) => el("span", { className: "table-row__stat", text: stat })));
+    ...stats.map((stat) => typeof stat === "string"
+      ? el("span", { className: "table-row__stat", text: stat })
+      : el("span", { className: "table-row__stat" }, stat)));
+}
+
+// «–» i en tom celle. Tabellene har ingen kolonneoverskrifter, så
+// skjermleseren får vite hvilket tall som mangler.
+function missingStat(what) {
+  return el("span", {},
+    el("span", { "aria-hidden": "true", text: "\u2013" }),
+    el("span", { className: "visually-hidden", text: `${what}: ingen tall` }));
 }
 
 // ---------- Sync ----------
 
 let renderedLastSync = null;
 
-// Fargene i diagrammene er løst for én modus. Bytter systemet mellom lys og
-// mørk, tegnes alt på nytt med fargene for den nye modusen.
+// Diagrammene følger modusen selv, men varmekartet er tegnet på canvas med
+// farger for én modus. Bytter systemet mellom lys og mørk, tegnes alt på nytt.
 onColorSchemeChange(() => {
-  applyChartTheme();
   if (allReservations.length > 0) renderAll(allReservations, renderedLastSync);
 });
 
@@ -2233,7 +2165,7 @@ let hasRendered = false;
 let syncing = false;
 
 // Synken lagrer turene fortløpende, så seksjonene tegnes opp underveis. Høyst
-// én opptegning per LIVE_RENDER_MS, ellers tegner Chart.js hundrevis av ganger.
+// én opptegning per LIVE_RENDER_MS, ellers tegnes alt hundrevis av ganger.
 const LIVE_RENDER_MS = 2000;
 let lastLiveRender = 0;
 let liveRender = null;
@@ -2414,10 +2346,9 @@ document.addEventListener("click", async (e) => {
   btn.disabled = true;
 
   try {
-    const canvas = await html2canvas(section, {
-      backgroundColor: resolveColor("--color-bg"),
+    const canvas = await renderElementImage(section, {
+      background: resolveColor("--color-bg"),
       scale: 2,
-      onclone: (doc) => doc.body.classList.add("export"),
     });
 
     const link = document.createElement("a");

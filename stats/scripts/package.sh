@@ -50,18 +50,14 @@ echo ""
 
 # Files to include in the release
 # README er ikke med: den viser skjermbilder fra repoet, som ikke er i pakken.
+# vendor/ tas bare med når mappen finnes, altså når pakken har tredjepartskode.
+FILER=(manifest.json background.js content.js popup/ dashboard/ summary/ lib/ icons/ LICENSE)
+if [ -d vendor ]; then
+  FILER+=(vendor/)
+fi
 cp ../LICENSE .
 zip -r "$OUTDIR/$ZIPNAME" \
-  manifest.json \
-  background.js \
-  content.js \
-  popup/ \
-  dashboard/ \
-  summary/ \
-  lib/ \
-  vendor/ \
-  icons/ \
-  LICENSE \
+  "${FILER[@]}" \
   -x "*.DS_Store" \
   -x "icons/listing/*" \
   -x "icons/*.svg" \

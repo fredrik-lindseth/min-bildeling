@@ -16,7 +16,8 @@
 #   ${BILDELERINGEN_PERSONDATA:-$HOME/.config/bildeleringen/persondata.txt}
 #
 # vendor/ hoppes over i innholdssjekken fordi den er låst med sjekksummer
-# i scripts/vendor.sha256. Ny vendor-versjon: oppdater listen med
+# i scripts/vendor.sha256. Lista er tom så lenge pakken ikke har
+# tredjepartskode, og da stopper enhver fil i vendor/. Ny vendor-fil:
 #   (cd stats && shasum -a 256 vendor/*) > stats/scripts/vendor.sha256
 
 set -euo pipefail
@@ -38,7 +39,8 @@ if [ "${1:-}" = "--chrome" ]; then
 fi
 
 SCRIPTDIR="$(cd "$(dirname "$0")" && pwd)"
-VENDOR_SUMS="$SCRIPTDIR/vendor.sha256"
+# BILDELERINGEN_VENDOR_SUMS overstyrer lista, bare for sjekk-pakke.test.sh.
+VENDOR_SUMS="${BILDELERINGEN_VENDOR_SUMS:-$SCRIPTDIR/vendor.sha256}"
 PRIVAT="${BILDELERINGEN_PERSONDATA:-$HOME/.config/bildeleringen/persondata.txt}"
 
 # Offentlige forekomster som ellers ville slått ut på et privat mønster

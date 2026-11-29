@@ -20,11 +20,7 @@ export CHROME_BIN
 
 # Advarsler vi godtar, som fil|kode, med grunnen over hver linje.
 # Ny linje her krever en grunn som tåler at AMO-revieweren leser den.
-TILLATT=(
-  # html2canvas bygger klonen av siden med innerHTML. Tredjepartsfil,
-  # låst med sjekksum i scripts/vendor.sha256, så vi retter den ikke.
-  "vendor/html2canvas.min.js|UNSAFE_VAR_ASSIGNMENT"
-)
+TILLATT=()
 
 VERSION=$(grep '"version"' manifest.json | head -1 | sed 's/.*: *"\([^"]*\)".*/\1/')
 ZIP="dist/min-bildeling-firefox-v${VERSION}.zip"
@@ -75,7 +71,7 @@ if ! node -e '
   }
   for (const m of notices) vis("merknad ", m, "");
   process.exit(stopp > 0 ? 1 : 0);
-' "$RAPPORT" "${TILLATT[@]}"; then
+' "$RAPPORT" ${TILLATT[@]+"${TILLATT[@]}"}; then
   echo "Firefox-pakken stoppet: feil, eller advarsler som ikke er godtatt i valider.sh." >&2
   FEIL=1
 fi

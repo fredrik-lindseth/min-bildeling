@@ -12,7 +12,7 @@
 # Sidene serveres over http fra stats/ på en ledig port og fotograferes med
 # hodeløs Firefox, én midlertidig profil for lys og én for mørk modus.
 # Firefox sin --screenshot holder ikke: den tar bildet ved load, før
-# Chart.js har tegnet diagrammer som lå i skjulte elementer, og den
+# diagrammene i skjulte elementer er tegnet, og den
 # fotograferer alltid fra toppen av dokumentet, så #bruksmonster gir feil
 # utsnitt. skjermbilde.mjs styrer derfor Firefox over WebDriver BiDi: fast
 # viewport, venter på load, fonter og to animasjonsrammer, og tar så bildet.

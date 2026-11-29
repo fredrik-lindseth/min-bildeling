@@ -397,9 +397,8 @@ a:focus-visible,
   display: none;
 }
 
-/* Fast høyde på rammen og maintainAspectRatio: false i dashboard.js. Uten
-   dette regner Chart.js høyden ut fra bredden og diagrammet vokser i flere
-   sekunder mens siden legger seg. */
+/* Rammen gir diagrammet høyden. Bredden kommer fra panelet, og lib/charts.js
+   tegner på nytt når den endres. */
 .chart-frame {
   position: relative;
   height: 280px;
@@ -815,8 +814,11 @@ a:focus-visible,
 }
 
 /* ---- Transport ---- */
+/* «Endre tall» og «Lagret» står etter årsvalget og brekker til neste linje
+   på smale skjermer. */
 .transport-year {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
 }
@@ -826,8 +828,10 @@ a:focus-visible,
   display: none;
 }
 
+/* Luft mellom årsvalget og det som følger, «Endre tall» eller «Lagret». */
 .transport-year .field {
   width: auto;
+  margin-right: var(--space-3);
 }
 
 /* Et år uten transporttall er én linje med knapp, ikke et tomt skjema. */
@@ -1194,17 +1198,6 @@ a:focus-visible,
   .progress__bar {
     transition: width 0.3s ease;
   }
-}
-
-/* Kopien html2canvas tegner til bilde. Biblioteket plasserer hvert ord der
-   DOM-en målte det, men tegner det med en canvas-font uten tabular-nums, så
-   sifrene får feil bredde. Med devicePixelRatio som ikke er et helt tall
-   (1,5 eller 1,636) forsvinner i tillegg mellomrommene mellom ord. Med en
-   letter-spacing ulik 0 tegner html2canvas tegn for tegn på DOM-posisjonene
-   i stedet, og begge feilene er borte. 0,01 px er usynlig i selve layouten. */
-.export {
-  font-variant-numeric: normal;
-  letter-spacing: 0.01px;
 }
 
 .site-footer {

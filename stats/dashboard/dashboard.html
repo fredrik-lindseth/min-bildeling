@@ -6,6 +6,7 @@
   <title>Min bildeling</title>
   <link rel="stylesheet" href="../lib/tokens.css">
   <link rel="stylesheet" href="../lib/method-panel.css">
+  <link rel="stylesheet" href="../lib/charts.css">
   <link rel="stylesheet" href="dashboard.css">
 </head>
 <body>
@@ -76,7 +77,7 @@
     <section class="section" id="kostnader" aria-labelledby="kostnader-title">
       <div class="section__head">
         <h2 class="section__title" id="kostnader-title">Kostnader</h2>
-        <button class="btn btn--quiet btn--export" type="button" data-section="kostnader">Last ned bilde</button>
+        <button class="btn btn--quiet btn--export" type="button" data-export-ignore data-section="kostnader">Last ned bilde</button>
       </div>
 
       <p class="lead">
@@ -91,7 +92,7 @@
       <div class="split">
         <div class="panel">
           <h3 class="panel__title">M&aring;nedlige kostnader</h3>
-          <div class="chart-frame"><canvas id="monthly-cost-chart"></canvas></div>
+          <div class="chart-frame"><div id="monthly-cost-chart"></div></div>
         </div>
         <div>
           <dl class="figures" id="cost-figures">
@@ -121,7 +122,7 @@
     <section class="section" id="bruksmonster" aria-labelledby="bruksmonster-title">
       <div class="section__head">
         <h2 class="section__title" id="bruksmonster-title">Bruksm&oslash;nster</h2>
-        <button class="btn btn--quiet btn--export" type="button" data-section="bruksmonster">Last ned bilde</button>
+        <button class="btn btn--quiet btn--export" type="button" data-export-ignore data-section="bruksmonster">Last ned bilde</button>
       </div>
 
       <div class="panel">
@@ -141,7 +142,7 @@
       <div class="split">
         <div class="panel">
           <h3 class="panel__title">Turer per m&aring;ned</h3>
-          <div class="chart-frame"><canvas id="trips-per-month-chart"></canvas></div>
+          <div class="chart-frame"><div id="trips-per-month-chart"></div></div>
         </div>
         <div>
           <dl class="figures">
@@ -160,7 +161,7 @@
     <section class="section" id="bookingmonster" aria-labelledby="bookingmonster-title">
       <div class="section__head">
         <h2 class="section__title" id="bookingmonster-title">Bookingm&oslash;nster</h2>
-        <button class="btn btn--quiet btn--export" type="button" data-section="bookingmonster">Last ned bilde</button>
+        <button class="btn btn--quiet btn--export" type="button" data-export-ignore data-section="bookingmonster">Last ned bilde</button>
       </div>
 
       <div id="booking-empty" class="empty-state empty-state--inline" hidden>
@@ -171,7 +172,7 @@
         <div class="split">
           <div class="panel">
             <h3 class="panel__title">N&aring;r booker du?</h3>
-            <div class="chart-frame"><canvas id="lead-time-chart"></canvas></div>
+            <div class="chart-frame"><div id="lead-time-chart"></div></div>
           </div>
           <div>
             <dl class="figures">
@@ -198,7 +199,7 @@
 
         <div class="panel">
           <h3 class="panel__title">Mest brukte stasjoner</h3>
-          <div class="chart-frame chart-frame--tall"><canvas id="top-stations-chart"></canvas></div>
+          <div class="chart-frame chart-frame--tall"><div id="top-stations-chart"></div></div>
         </div>
 
         <div class="method-block">
@@ -212,7 +213,7 @@
     <section class="section" id="kilometer" aria-labelledby="kilometer-title">
       <div class="section__head">
         <h2 class="section__title" id="kilometer-title">Kilometer</h2>
-        <button class="btn btn--quiet btn--export" type="button" data-section="kilometer">Last ned bilde</button>
+        <button class="btn btn--quiet btn--export" type="button" data-export-ignore data-section="kilometer">Last ned bilde</button>
       </div>
 
       <div id="km-empty" class="empty-state empty-state--inline" hidden>
@@ -223,7 +224,7 @@
         <div class="split">
           <div class="panel">
             <h3 class="panel__title">M&aring;nedlig distanse</h3>
-            <div class="chart-frame"><canvas id="monthly-km-chart"></canvas></div>
+            <div class="chart-frame"><div id="monthly-km-chart"></div></div>
           </div>
           <div>
             <dl class="figures">
@@ -244,7 +245,7 @@
     <section class="section" id="trender" aria-labelledby="trender-title">
       <div class="section__head">
         <h2 class="section__title" id="trender-title">Trender</h2>
-        <button class="btn btn--quiet btn--export" type="button" data-section="trender">Last ned bilde</button>
+        <button class="btn btn--quiet btn--export" type="button" data-export-ignore data-section="trender">Last ned bilde</button>
       </div>
 
       <div id="trends-empty" class="empty-state empty-state--inline" hidden>
@@ -258,17 +259,17 @@
             <button type="button" class="btn btn--quiet" id="yoy-toggle" aria-pressed="false" hidden>Vis alle år</button>
           </div>
           <div class="chart-legend" id="yoy-legend" aria-hidden="true"></div>
-          <div class="chart-frame"><canvas id="yoy-chart"></canvas></div>
+          <div class="chart-frame"><div id="yoy-chart"></div></div>
         </div>
 
         <div class="panel">
           <h3 class="panel__title">Glidende snitt, tre måneder</h3>
-          <div class="chart-frame"><canvas id="rolling-avg-chart"></canvas></div>
+          <div class="chart-frame"><div id="rolling-avg-chart"></div></div>
         </div>
 
         <div class="panel" id="seasonal-container" hidden>
           <h3 class="panel__title">Sesongsammenligning</h3>
-          <div class="chart-frame"><canvas id="seasonal-chart"></canvas></div>
+          <div class="chart-frame"><div id="seasonal-chart"></div></div>
         </div>
 
         <div class="panel" id="per-aar" hidden>
@@ -297,7 +298,7 @@
     <section class="section" id="bilregnestykket" aria-labelledby="bilregnestykket-title">
       <div class="section__head">
         <h2 class="section__title" id="bilregnestykket-title">Bilregnestykket</h2>
-        <button class="btn btn--quiet btn--export" type="button" data-section="bilregnestykket">Last ned bilde</button>
+        <button class="btn btn--quiet btn--export" type="button" data-export-ignore data-section="bilregnestykket">Last ned bilde</button>
       </div>
 
       <div id="ownership-empty" class="empty-state empty-state--inline" hidden>
@@ -322,7 +323,7 @@
 
           <div class="panel">
             <h3 class="panel__title">Kostnadsfordeling, eid bil</h3>
-            <div class="chart-frame"><canvas id="ownership-breakdown-chart"></canvas></div>
+            <div class="chart-frame"><div id="ownership-breakdown-chart"></div></div>
           </div>
         </div>
 
@@ -337,7 +338,7 @@
     <section class="section" id="turkategorier" aria-labelledby="turkategorier-title">
       <div class="section__head">
         <h2 class="section__title" id="turkategorier-title">Turkategorier</h2>
-        <button class="btn btn--quiet btn--export" type="button" data-section="turkategorier">Last ned bilde</button>
+        <button class="btn btn--quiet btn--export" type="button" data-export-ignore data-section="turkategorier">Last ned bilde</button>
       </div>
       <p class="section__help">
         Kategoriene foreslås ut fra notatet du skriver på reservasjonen hos Dele. Turer uten notat kan du kategorisere selv under «Alle turer» lenger ned.
@@ -346,7 +347,7 @@
       <div class="split">
         <div class="panel">
           <h3 class="panel__title">Kostnad per kategori</h3>
-          <div class="chart-frame"><canvas id="category-donut-chart"></canvas></div>
+          <div class="chart-frame"><div id="category-donut-chart" data-unit="kr"></div></div>
         </div>
         <div>
           <h3 class="list-title list-title--first">Oversikt per kategori</h3>
@@ -355,7 +356,7 @@
       </div>
 
       <!-- Notatene er personlige og blir ikke med i bildet. -->
-      <div class="trip-check" id="trip-check" data-html2canvas-ignore hidden>
+      <div class="trip-check" id="trip-check" data-export-ignore hidden>
         <h3 class="list-title" id="trip-check-title">Sjekk forslag</h3>
         <p class="trip-check__help">
           Forslagene fra turnotatene er alt regnet med i oversikten over. Rett dem som er feil.
@@ -419,7 +420,7 @@
     <section class="section" id="klima" aria-labelledby="klima-title">
       <div class="section__head">
         <h2 class="section__title" id="klima-title">Klimaregnskap</h2>
-        <button class="btn btn--quiet btn--export" type="button" data-section="klima">Last ned bilde</button>
+        <button class="btn btn--quiet btn--export" type="button" data-export-ignore data-section="klima">Last ned bilde</button>
       </div>
 
       <div id="co2-empty" class="empty-state empty-state--inline" hidden>
@@ -430,7 +431,7 @@
         <div class="split">
           <div class="panel">
             <h3 class="panel__title">CO&#8322; per m&aring;ned</h3>
-            <div class="chart-frame"><canvas id="monthly-co2-chart"></canvas></div>
+            <div class="chart-frame"><div id="monthly-co2-chart"></div></div>
           </div>
           <div>
             <dl class="figures">
@@ -465,12 +466,15 @@
     <section class="section" id="transport" aria-labelledby="transport-title">
       <div class="section__head">
         <h2 class="section__title" id="transport-title">Min transport</h2>
-        <button class="btn btn--quiet btn--export" type="button" data-section="transport">Last ned bilde</button>
+        <button class="btn btn--quiet btn--export" type="button" data-export-ignore data-section="transport">Last ned bilde</button>
       </div>
 
       <div class="transport-year" id="transport-year-selector">
         <label for="transport-year">År</label>
         <select id="transport-year" class="field"></select>
+        <!-- Skjemaet og knappene til det blir ikke med i bildet, bare tallene. -->
+        <button type="button" class="btn btn--quiet" id="transport-edit" aria-expanded="false" aria-controls="transport-entry" data-export-ignore hidden>Endre tall</button>
+        <span id="transport-save-status" class="form-status" role="status" data-export-ignore></span>
       </div>
 
       <div id="transport-empty" class="empty-state empty-state--inline transport-empty" hidden>
@@ -478,7 +482,7 @@
         <button type="button" class="btn" id="transport-open" aria-expanded="false" aria-controls="transport-entry">Legg inn tall</button>
       </div>
 
-      <div class="panel" id="transport-entry">
+      <div class="panel" id="transport-entry" data-export-ignore hidden>
         <h3 class="panel__title">Annen transport</h3>
         <form id="transport-form" class="transport-form">
           <!-- JS bygger én rad per transportmiddel -->
@@ -486,7 +490,7 @@
           <div class="form-actions">
             <button type="submit" class="btn">Lagre</button>
             <button type="button" id="transport-reset" class="btn btn--quiet">Tøm feltene</button>
-            <span id="transport-save-status" class="form-status" role="status"></span>
+            <span id="transport-form-status" class="form-status" role="status"></span>
           </div>
         </form>
       </div>
@@ -501,11 +505,11 @@
         <div class="split split--even">
           <div class="panel">
             <h3 class="panel__title">Transportkostnader fordelt</h3>
-            <div class="chart-frame"><canvas id="transport-cost-chart"></canvas></div>
+            <div class="chart-frame"><div id="transport-cost-chart" data-unit="kr"></div></div>
           </div>
           <div class="panel">
             <h3 class="panel__title">CO&#8322;-utslipp fordelt</h3>
-            <div class="chart-frame"><canvas id="transport-co2-chart"></canvas></div>
+            <div class="chart-frame"><div id="transport-co2-chart" data-unit="kg"></div></div>
           </div>
         </div>
 
@@ -632,8 +636,6 @@
     </form>
   </dialog>
 
-  <script src="../vendor/html2canvas.min.js"></script>
-  <script src="../vendor/chart.min.js"></script>
   <script type="module" src="dashboard.js"></script>
 </body>
 </html>

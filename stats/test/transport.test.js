@@ -12,6 +12,7 @@ import {
   TAXI_ZERO_EMISSION_FROM,
   transportSummary,
   hasTransportEntries,
+  transportTableRows,
 } from "../lib/transport.js";
 import { CO2_METHOD } from "../lib/co2.js";
 import { methodText } from "../lib/method-panel.js";
@@ -94,4 +95,27 @@ test("et år har transporttall bare når et tallfelt er over null", () => {
   assert.equal(hasTransportEntries({ egenbil: { fuelType: "elbil" } }), false);
   const s = transportSummary({ buss: { trips: 0 }, egenbil: { fuelType: "elbil" }, fly: { trips: 2 } }, null);
   assert.deepEqual(Object.keys(s.modes), ["fly"]);
+});
+
+test("«Per transportmiddel» tar med sykkel og gange, som bare har km", () => {
+  const s = transportSummary({
+    buss: { trips: 200, totalCost: 8400 },
+    sykkel: { totalKm: 900 },
+    fly: { trips: 2, totalKm: 1900, totalCost: 5600 },
+    taxi: { trips: 0 },
+  }, { cost: 12000, co2Kg: 300, km: 2500, trips: 40 }, { year: 2026 });
+  const rows = transportTableRows(s.modes);
+  assert.deepEqual(rows.map(([key]) => key), ["bildeling", "buss", "fly", "sykkel"]);
+  const [, sykkel] = rows.at(-1);
+  assert.equal(sykkel.cost, 0);
+  assert.equal(sykkel.co2Kg, 0);
+  assert.equal(sykkel.km, 900);
+});
+
+test("«Per transportmiddel» utelater bildeling uten turer, og like kostnader sorteres på km", () => {
+  const s = transportSummary({
+    sykkel: { totalKm: 300 },
+    egenbil: { totalKm: 1200, fuelType: "elbil" },
+  }, { cost: 0, co2Kg: 0, km: 0, trips: 0 }, { year: 2026 });
+  assert.deepEqual(transportTableRows(s.modes).map(([key]) => key), ["egenbil", "sykkel"]);
 });

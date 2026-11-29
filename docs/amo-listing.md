@@ -1,6 +1,6 @@
 # AMO-listing for Min bildeling
 
-Teksten som limes inn på addons.mozilla.org når tillegget går fra unlisted til listed. Skjermbildene ligger i `skjermbilder/` og lages med `stats/scripts/skjermbilder.sh`. Ikonet er `stats/icons/listing/icon-256.png`.
+Teksten som `stats/scripts/amo-upload.sh --listed` sender til addons.mozilla.org. Overskriftene leses av scriptet, så de må ikke endre navn. Skjermbildene ligger i `skjermbilder/` og lages med `stats/scripts/skjermbilder.sh`. Ikonet er `stats/icons/listing/icon-256.png`.
 
 ## Navn
 
@@ -28,7 +28,7 @@ Utvidelsen er laget av et medlem og er ikke tilknyttet eller godkjent av Dele AS
 
 ## Kategori og lenker
 
-- Kategori: Andre (eventuelt Bokmerker og produktivitet)
+- Kategori: Other (`other`, AMO har ingen kategori for produktivitet)
 - Hjemmeside: https://github.com/fredrik-lindseth/min-bildeling
 - Support-e-post: hei@fredriklindseth.no
 - Personvernerklæring: innholdet i [personvern.md](personvern.md)
@@ -44,13 +44,8 @@ With an account, the user logs in to app.dele.no as usual. The content script re
 
 Responses are stored in `browser.storage.local`. There is no analytics, no telemetry and no backend of our own, so `data_collection_permissions` is `required: ["none"]`. Which endpoints are called and how often is documented for Dele's developers in https://github.com/fredrik-lindseth/min-bildeling/blob/main/docs/api-bruk.md (Norwegian).
 
-The extension's own code never assigns to `innerHTML`, `outerHTML` or `insertAdjacentHTML`; all DOM is built with `createElement` and `textContent`. Any such use the validator reports is in `vendor/html2canvas.min.js`, a third-party library shipped unmodified and checksum-locked in `scripts/vendor.sha256` (listed below).
+The extension's own code never assigns to `innerHTML`, `outerHTML` or `insertAdjacentHTML`; all DOM is built with `createElement` and `textContent`.
 
 The manifest sets `gecko_android.strict_min_version` to 142 because `data_collection_permissions` needs Firefox for Android 142, while desktop stays at 140. `background` has only `scripts`; the Chrome build swaps it for `service_worker`.
 
-Third-party libraries in `vendor/`, unmodified:
-
-| File                        | Library           | Upstream file                                                          | SHA-256                                                            |
-| --------------------------- | ----------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `vendor/chart.min.js`       | Chart.js 4.5.1    | https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js      | `48444a82d4edcb5bec0f1965faacdde18d9c17db3063d042abada2f705c9f54a` |
-| `vendor/html2canvas.min.js` | html2canvas 1.4.1 | https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js | `e87e550794322e574a1fda0c1549a3c70dae5a93d9113417a429016838eab8cb` |
+The package contains no third-party code. Everything in it, including the charts (SVG drawn by `lib/charts.js`), is written for this extension and is unminified.

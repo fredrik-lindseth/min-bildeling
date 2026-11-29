@@ -11,10 +11,10 @@ Repoet har to selvstendige utvidelser: `stats/` (statistikk, utvidelsen heter Mi
 
 ## Kode
 
-- Ingen byggesteg. Vanilla JS, HTML og CSS, ingen bundler eller npm. Vendor-biblioteker i `stats/vendor/`.
+- Ingen byggesteg. Vanilla JS, HTML og CSS, ingen bundler eller npm, og ingen tredjepartsbiblioteker i pakken. Diagrammene er egen SVG-kode i `stats/lib/charts.js`.
 - ES modules overalt, unntatt `content.js`.
 - Cross-browser: `globalThis.browser ?? globalThis.chrome`, så sidene også virker over vanlig http. Hent den fra `lib/browser-polyfill.js` (`browserAPI` og `storage`), ikke skriv oppslaget på nytt.
-- Rene funksjoner: `stats/lib/stats.js`, `co2.js`, `ownership-cost.js` og `flex/lib/flex.js`, `watch.js` kaller aldri browser-API eller storage. I `categories.js` gjelder det alt unntatt `loadCategories`, `saveCategory`, `saveCategories`, `loadUserKeywords`, `saveUserKeywords`, `loadCategorySettings`, `saveCategorySettings` og `migrateLegacyCategories`, som får storage som argument.
+- Rene funksjoner: `stats/lib/stats.js`, `co2.js`, `ownership-cost.js`, `chart-description.js`, `chart-scale.js` og `flex/lib/flex.js`, `watch.js` kaller aldri browser-API eller storage. I `categories.js` gjelder det alt unntatt `loadCategories`, `saveCategory`, `saveCategories`, `loadUserKeywords`, `saveUserKeywords`, `loadCategorySettings`, `saveCategorySettings` og `migrateLegacyCategories`, som får storage som argument.
 - Velg riktig filter (`filterValid` eller `filterDriven`). Feil filter gir feil tall uten synlig feil.
 - `reservations` skal bare inneholde detaljsvar, aldri listeelementer.
 - Synken skriver API-dataene. Brukerdata (`tripCategories`, `transportData`, `userKeywords`, `categorySettings`) slettes aldri ved synk.
@@ -25,7 +25,7 @@ Repoet har to selvstendige utvidelser: `stats/` (statistikk, utvidelsen heter Mi
 ## UI
 
 - Alle farger via CSS custom properties i `:root`, ingen hex eller rgb utenfor. Maks fem chart-farger (`--color-chart-1` til `-5`).
-- I stats står alle farger og størrelser én gang i `stats/lib/tokens.css`, fargene som `light-dark(lys, mørk)`. Formreglene står i `docs/design.md`, og `stats/scripts/sjekk-stil.sh` og `kontrast.sh` håndhever det. Diagramfarger hentes med `resolveColor()` i `lib/chart-helpers.js`, ikke med `getPropertyValue()`.
+- I stats står alle farger og størrelser én gang i `stats/lib/tokens.css`, fargene som `light-dark(lys, mørk)`. Formreglene står i `docs/design.md`, og `stats/scripts/sjekk-stil.sh` og `kontrast.sh` håndhever det. Diagrammene bruker `var(--color-chart-N)` direkte. Det som tegnes på canvas (varmekartet), henter farger med `resolveColor()` i `lib/chart-helpers.js`, ikke med `getPropertyValue()`.
 - Lys og mørk modus må virke (`prefers-color-scheme`). Nye variabler trenger mørk variant.
 - Norsk UI-tekst. Console-logging kan være engelsk.
 - Estimater (eierkostnad, CO₂) får «Slik beregnes det» med kilder og «ca.» eller «~» foran tallet.

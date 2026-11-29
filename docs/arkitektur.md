@@ -79,7 +79,7 @@ Egne kategorier har nøkler med prefikset `egen-` og et slug av navnet, og nøkk
 
 Et ord treffer i starten av et ord i notatet, så «lege» treffer «legevakt», men ikke «privilegert». Mellomrom til slutt krever helt ord. `*` først lar ordet også treffe sist i et ord, så «*besøk» treffer «bursdagsbesøket». `STOP_WORDS` fjerner kjente feiltreff, som «juli» for «jul». Første kategori i listen med treff vinner, så kategoriene med tydelig formål står først. `test/categories.test.js` har et korpus med oppdiktede notater.
 
-Et valg i `tripCategories` overstyrer alltid forslaget. Slettes en egen kategori, fjernes valgene for den i samme skriving, og `knownTripCategories()` hopper over valg for kategorier som ikke finnes, så turen faller tilbake til forslaget eller ukategorisert. Listen «Sjekk forslag» er merket `data-html2canvas-ignore`, så notatene ikke blir med i «Last ned bilde».
+Et valg i `tripCategories` overstyrer alltid forslaget. Slettes en egen kategori, fjernes valgene for den i samme skriving, og `knownTripCategories()` hopper over valg for kategorier som ikke finnes, så turen faller tilbake til forslaget eller ukategorisert. Listen «Sjekk forslag» er merket `data-export-ignore`, så notatene ikke blir med i «Last ned bilde».
 
 ### Estimater
 
@@ -96,6 +96,14 @@ Et valg i `tripCategories` overstyrer alltid forslaget. Slettes en egen kategori
 | Substitusjonseffekter | TØI 1895/2022                                        |
 
 Forutsetningene står med kilde og dato i `lib/referansebil.js` og `lib/snittbil.js`. Lokale verdier velges ut fra `organizationId`. For et år som pågår regnes faste kostnader for delen av året som er gått (`yearFraction`).
+
+### Diagrammer
+
+Diagrammene er egen kode, uten tredjepartsbibliotek. `lib/charts.js` tegner SVG i et vanlig `<div>`: søyler (stående, grupperte med hule serier og liggende), linje og smultring. `drawChart(eksisterende, element, spec)` oppdaterer et diagram som alt står i elementet, ellers lager den et nytt. Dashbordet holder diagrammene i `charts` og kaller `draw()` og `destroyChart()`. `barChartConfig()` og `lineChartConfig()` i `lib/chart-helpers.js` lager spec-en for en enkel serie.
+
+Regnestykkene står som rene funksjoner i `lib/chart-scale.js`: pene trinn på verdiaksen (`niceTicks`), hvilke kategorietiketter som får plass (`thinLabels`) og buene i smultringen (`donutArcs`, `arcPath`). Tekstalternativet kommer fra `describeChart()` i `lib/chart-description.js`.
+
+Fargene står som `var(--color-chart-N)` i SVG-en, så bytte av modus slår inn uten ny opptegning. En `ResizeObserver` tegner på nytt når bredden endres, og når et skjult panel blir synlig. Bare varmekartet er canvas, og det tegnes på nytt ved modusbytte med farger fra `resolveColor()`.
 
 ## Flex
 
