@@ -72,11 +72,7 @@ Utvidelsen er signert av Mozilla, men ligger ikke i katalogen på addons.mozilla
 
 ### Chrome
 
-Chrome Nettmarked kommer senere. Inntil videre installeres den for hånd, og den blir stående til du fjerner den:
-
-1. Last ned `-chrome`-zip-en fra [Releases](https://github.com/fredrik-lindseth/min-bildeling/releases) og pakk den ut
-2. Gå til `chrome://extensions` og slå på Utviklermodus
-3. Klikk «Last inn upakket» og velg mappen du pakket ut
+Installer [Min bildeling fra Chrome Nettmarked](https://chromewebstore.google.com/detail/khkcohfenkkhinijlahmdioidkkpchjb). Den virker også i andre nettlesere som bygger på Chromium, som Edge og Brave, og oppdateres av seg selv.
 
 ## Personvern
 
