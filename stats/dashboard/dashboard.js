@@ -928,19 +928,13 @@ function renderRollingAverage(monthly) {
 function renderSeasonalComparison(reservations, yearly) {
   const valid = filterValid(reservations);
 
-  // Average cost per month across all years
-  const monthTotals = Array(12).fill(0);
-  const monthCounts = Array(12).fill(0);
-
-  for (const r of valid) {
-    const d = new Date(r.start);
-    monthTotals[d.getMonth()] += r.price.total;
-    monthCounts[d.getMonth()]++;
-  }
-
-  const avgPerMonth = monthTotals.map((total, i) =>
-    monthCounts[i] > 0 ? Math.round(total / yearly.length) : 0
-  );
+  // Snittet per måned regnes over årene der måneden har vært. Delt på alle
+  // årene ble månedene som ikke har kommet i år, talt med som 0 kr.
+  const perYear = yearly.map(({ year }) => monthlyTotalsForYear(valid, year));
+  const avgPerMonth = MONTH_NAMES_FULL.map((_, m) => {
+    const months = perYear.map((totals) => totals[m]).filter((v) => v != null);
+    return months.length ? Math.round(months.reduce((sum, v) => sum + v, 0) / months.length) : 0;
+  });
 
   draw("seasonal", $("seasonal-chart"), barChartConfig(MONTH_NAMES_FULL, avgPerMonth, "Snitt månedskostnad", { yTitle: "Kr" }));
 }
@@ -1714,6 +1708,9 @@ function renderClimate(reservations) {
         { yTitle: "Kg" }
       ),
       estimate: true,
+      // estimate gir «ca.» bare i tekstalternativet. Tooltipen og det som
+      // leses opp ved piltastene, er også anslag.
+      tooltip: (value) => `ca. ${formatKm.format(value)} kg`,
     });
   }
 

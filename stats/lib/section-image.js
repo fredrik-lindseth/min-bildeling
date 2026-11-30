@@ -110,15 +110,17 @@ function snapshot(element) {
 }
 
 // Rammen til el relativt til roten, slik den står når alle foreldrene opp
-// til og med roten er rullet helt til start.
+// til og med roten er rullet helt til start. Rullingen over roten, også
+// sidens egen, flytter roten og el like mye og telles ikke, så roten selv
+// står alltid på 0, 0.
 function unscrolledBox(el, root, rootRect) {
   const r = el.getBoundingClientRect();
   let x = r.left - rootRect.left;
   let y = r.top - rootRect.top;
-  for (let a = el.parentElement; a; a = a.parentElement) {
+  for (let a = el; a !== root && a.parentElement; ) {
+    a = a.parentElement;
     x += a.scrollLeft;
     y += a.scrollTop;
-    if (a === root) break;
   }
   return { x, y, w: r.width, h: r.height };
 }
@@ -291,11 +293,11 @@ function isScrollable(style) {
   return ["auto", "scroll"].includes(style.overflowX) || ["auto", "scroll"].includes(style.overflowY);
 }
 
-// Et ensomt surrogathalvdel får encodeURIComponent til å kaste, og
-// kontrolltegn som XML ikke tillater, får bildet til å avvises i decode().
-// Begge kan komme fra brukerens egne tekster og fra API-et.
+// Et ensomt surrogathalvdel får encodeURIComponent til å kaste, og tegn som
+// XML ikke tillater (kontrolltegnene og U+FFFE og U+FFFF), får bildet til å
+// avvises i decode(). Begge kan komme fra brukerens egne tekster og fra API-et.
 const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
-const XML_FORBIDDEN = /[\x00-\x08\x0B\x0C\x0E-\x1F]/g;
+const XML_FORBIDDEN = /[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFE\uFFFF]/g;
 function xmlSafe(text) {
   const wellFormed = typeof text.toWellFormed === "function"
     ? text.toWellFormed()

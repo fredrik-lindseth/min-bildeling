@@ -21,6 +21,9 @@ export function resolveColor(value) {
   if (!probe) {
     probe = document.createElement("span");
     probe.hidden = true;
+    // I tvungne farger blir color ellers systemets tekstfarge for alle
+    // verdier, og varmekartet tegnes i én farge.
+    probe.style.forcedColorAdjust = "none";
     document.body.appendChild(probe);
   }
   probe.style.color = value.startsWith("--") ? `var(${value})` : value;

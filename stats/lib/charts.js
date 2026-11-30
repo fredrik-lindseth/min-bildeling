@@ -122,6 +122,11 @@ export class Chart {
       if (e.pointerType === "touch" || this.viaKeyboard) return;
       this.setActive(-1);
     });
+    // Et sveip som blir til rulling, avbrytes før pointerleave. Plottet får
+    // aldri fokus av et sveip, så blur ville ikke skjult tooltipen.
+    this.plot.addEventListener("pointercancel", () => {
+      if (!this.viaKeyboard) this.setActive(-1);
+    });
     this.plot.addEventListener("keydown", (e) => this.onKey(e));
     this.plot.addEventListener("focus", () => {
       // Bare ved tastatur. Et klikk viser verdien under pekeren uansett.
@@ -215,7 +220,8 @@ export class Chart {
     else if (horizontal) this.geometry = this.renderHorizontal(ctx);
     else this.geometry = this.renderVertical(ctx);
 
-    if (this.active >= 0) this.setActive(this.active, { announce: false });
+    // Et valgt kakestykke kan ha blitt 0 i en oppdatering og er da ikke tegnet.
+    if (this.active >= 0) this.setActive(this.skipped(this.active) ? -1 : this.active, { announce: false });
   }
 
   // ---------- Stående søyler og linjer ----------
@@ -560,7 +566,7 @@ export class Chart {
         i = (i + dir + n) % n;
         if (!this.skipped(i)) return i;
       }
-      return next;
+      return -1;
     };
     switch (e.key) {
       case "ArrowRight":

@@ -418,6 +418,8 @@ a:focus-visible,
   color: var(--color-text-secondary);
 }
 
+/* Som .chart__key: i tvungne farger ville alle rutene blitt like, mens
+   søylene beholder seriefargen. */
 .chart-legend__key {
   display: inline-block;
   width: 12px;
@@ -425,6 +427,7 @@ a:focus-visible,
   margin-right: var(--space-1);
   vertical-align: -1px;
   border: 2px solid currentColor;
+  forced-color-adjust: none;
 }
 
 .split {
@@ -466,10 +469,12 @@ a:focus-visible,
   display: flex;
 }
 
-/* Fargen settes fra dashboard.js, samme trinn som i selve varmekartet. */
+/* Fargen settes fra dashboard.js, samme trinn som i selve varmekartet. Den
+   beholdes i tvungne farger, som rutene på lerretet. */
 .heatmap-legend__scale span {
   width: 20px;
   height: 12px;
+  forced-color-adjust: none;
 }
 
 /* ---- Nøkkeltall som liste ---- */
