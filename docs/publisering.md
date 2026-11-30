@@ -24,14 +24,14 @@ Lag API-nøkler på [addons.mozilla.org/developers/addon/api/key/](https://addon
 
 ```bash
 ./stats/scripts/amo-upload.sh          # tørrkjøring
-./stats/scripts/amo-upload.sh --yes    # sender inn som unlisted og henter den signerte xpi-en
+./stats/scripts/amo-upload.sh --unlisted --yes    # bare signering, henter den signerte xpi-en
 ./stats/scripts/amo-upload.sh --listed --yes    # sender inn som listed, søkbar etter review
 ./stats/scripts/amo-upload.sh --hent           # henter den signerte xpi-en når versjonen er godkjent
 ```
 
 Xpi-en havner i `stats/dist/min-bildeling-v<versjon>-signert.xpi` og blir liggende når `package.sh` kjører på nytt. Blir en unlisted versjon ikke signert innen ti minutter, eller er versjonen listed, hent den med `--hent` når den er klar. `--hent` gjør bare oppslag og avslutter med kode 3 så lenge versjonen venter på review. Notatet til revieweren under «Notes to reviewer» i [amo-listing.md](amo-listing.md) sendes med versjonen, så det skal ikke limes inn for hånd.
 
-Unlisted blir aldri søkbar av seg selv. Det er bare signering, og ingen review venter. Søkbar blir tillegget først når en versjon sendes inn med `--listed`. Versjonsnummeret må være nytt, for AMO godtar ikke samme nummer i begge kanalene. Med `--listed` oppdaterer scriptet også listingen over API-et: navn, sammendrag, beskrivelse, kategori og notatet til revieweren fra [amo-listing.md](amo-listing.md), personvernerklæringen fra [personvern.md](personvern.md), ikonet `stats/icons/listing/icon-256.png` og seks skjermbilder fra `skjermbilder/butikk/`. Scriptet sjekker at alle seks finnes før det sender noe, også i tørrkjøringen, og laster bare opp plassene som mangler på AMO, så en kjøring som stoppet halvveis, fullføres neste gang. Kategori, hjemmeside, support-e-post og lisens står i `amo-upload.sh`. AMO gir bare noen få skrivekall i timen før det struper (HTTP 429). Scriptet venter og prøver igjen opptil fem ganger, men vil AMO ha mer enn fem minutter pause, stopper det og sier hvor lenge det må vente. Det leser listingen først og sender bare det som er endret. Ikonet lastes bare opp når tillegget har AMO sitt standardikon. Listed får strengere review, ofte for hånd, og scriptet venter ikke på den. Fra 1.0.3 sendes alle versjoner som listed. Unlisted oppdateres ved å installere ny xpi.
+Unlisted blir aldri søkbar av seg selv. Det er bare signering, og ingen review venter. Søkbar blir tillegget først når en versjon sendes inn med `--listed`. Versjonsnummeret må være nytt, for AMO godtar ikke samme nummer i begge kanalene. Med `--listed` oppdaterer scriptet også listingen over API-et: navn, sammendrag og beskrivelse fra [amo-listing.md](amo-listing.md), personvernerklæringen fra [personvern.md](personvern.md), ikonet `stats/icons/listing/icon-256.png` og seks skjermbilder fra `skjermbilder/butikk/`. Scriptet sjekker at alle seks finnes før det sender noe, også i tørrkjøringen, og laster bare opp plassene som mangler på AMO, så en kjøring som stoppet halvveis, fullføres neste gang. Kategori, hjemmeside, support-e-post og lisens står i `amo-upload.sh`. AMO gir bare noen få skrivekall i timen før det struper (HTTP 429). Scriptet venter og prøver igjen, med fem forsøk i alt, men vil AMO ha mer enn fem minutter pause, stopper det og sier hvor lenge det må vente. Det leser listingen først og sender bare det som er endret. Ikonet lastes bare opp når tillegget har AMO sitt standardikon. Listed får strengere review, ofte for hånd, og scriptet venter ikke på den. Fra 1.0.3 sendes alle versjoner som listed. Unlisted oppdateres ved å installere ny xpi.
 
 ## Chrome Web Store
 
@@ -73,4 +73,4 @@ Med listed går en release i denne rekkefølgen:
 3. Når AMO har godkjent den, laster `./stats/scripts/amo-upload.sh --hent` ned den signerte xpi-en. Før det svarer den med kode 3 og at versjonen venter.
 4. `./stats/scripts/release.sh --yes notater.md`.
 
-Kjør ikke `amo-upload.sh --yes` uten `--listed` for å få xpi-en raskere. Da havner versjonsnummeret i unlisted-kanalen, og AMO godtar det ikke som listed etterpå.
+Bruk ikke `--unlisted --yes` for å få xpi-en raskere. Da havner versjonsnummeret i unlisted-kanalen, og AMO godtar det ikke som listed etterpå. Derfor nekter scriptet `--yes` uten at kanalen er valgt.

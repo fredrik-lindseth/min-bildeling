@@ -56,7 +56,7 @@ Bildene havner i `skjermbilder/`, og butikksettet på 1280x800 i `skjermbilder/b
 
 ### 6. Send til AMO
 
-`./stats/scripts/amo-upload.sh` tørrkjører, og med `--yes` sendes zip-en inn til signering. Hele løpet står i [publisering.md](publisering.md).
+`./stats/scripts/amo-upload.sh --listed` tørrkjører, og med `--listed --yes` sendes versjonen til review. Når AMO har godkjent den, henter `--hent` den signerte xpi-en. `--yes` krever `--listed` eller `--unlisted`, og `--unlisted` bruker opp versjonsnummeret i unlisted-kanalen. Hele løpet står i [publisering.md](publisering.md).
 
 ## Mer
 

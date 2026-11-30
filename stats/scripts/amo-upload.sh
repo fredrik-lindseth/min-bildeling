@@ -1,10 +1,13 @@
 #!/bin/bash
-# Sender Min bildeling til addons.mozilla.org, som unlisted (bare
-# signering) eller med --listed (søkbar på AMO etter review). Bruker AMO-API-et v5 med curl, openssl, jq og
-# node (bare innebygd crypto), uten web-ext og npm.
+# Sender Min bildeling til addons.mozilla.org, med --listed (søkbar på AMO
+# etter review) eller --unlisted (bare signering). Bruker AMO-API-et v5 med
+# curl, openssl, jq og node (bare innebygd crypto), uten web-ext og npm.
 #
-# Bruk: ./stats/scripts/amo-upload.sh [--listed] [--yes]
+# Bruk: ./stats/scripts/amo-upload.sh [--listed|--unlisted] [--yes]
 #        ./stats/scripts/amo-upload.sh --hent
+#
+# --yes krever at kanalen er valgt. Et versjonsnummer kan bare brukes i én
+# kanal, så en innsending uten valg ville brukt det opp i unlisted ved et uhell.
 #
 # Nøklene hentes fra addons.mozilla.org/developers/addon/api/key/ og
 # leses fra miljøet, aldri fra en fil i repoet:
@@ -23,10 +26,11 @@
 # ned den signerte xpi-en til stats/dist/.
 #
 # Med --listed oppdateres også listingen før versjonen opprettes: navn,
-# sammendrag, beskrivelse og notatet til revieweren fra docs/amo-listing.md,
-# personvernerklæringen fra docs/personvern.md, ikonet og skjermbildene fra
-# skjermbilder/butikk/ (bare plassene som mangler på AMO). Kategori, lenker
-# og lisens står i dette scriptet. Listed versjoner går til review, så
+# sammendrag og beskrivelse fra docs/amo-listing.md, personvernerklæringen
+# fra docs/personvern.md, ikonet og skjermbildene fra skjermbilder/butikk/
+# (bare plassene som mangler på AMO). Kategori, lenker og lisens står i
+# dette scriptet. Notatet til revieweren i docs/amo-listing.md sendes med
+# hver versjon, i begge kanalene. Listed versjoner går til review, så
 # scriptet venter ikke på signeringen.
 #
 # --hent laster ned den signerte xpi-en for versjonen i manifest.json når
@@ -35,19 +39,27 @@
 
 set -euo pipefail
 
-bruk() { echo "Bruk: $0 [--listed] [--yes]  eller  $0 --hent" >&2; exit 2; }
+bruk() { echo "Bruk: $0 [--listed|--unlisted] [--yes]  eller  $0 --hent" >&2; exit 2; }
 YES=0
 HENT=0
-KANAL=unlisted
+KANAL=""
 for arg in "$@"; do
   case "$arg" in
     --yes) YES=1 ;;
-    --listed) KANAL=listed ;;
+    --listed) [ -z "$KANAL" ] || bruk; KANAL=listed ;;
+    --unlisted) [ -z "$KANAL" ] || bruk; KANAL=unlisted ;;
     --hent) HENT=1 ;;
     *) bruk ;;
   esac
 done
 [ "$HENT" -eq 0 ] || [ "$#" -eq 1 ] || bruk
+if [ "$HENT" -eq 0 ] && [ -z "$KANAL" ]; then
+  if [ "$YES" -eq 1 ]; then
+    echo "Stopper: velg kanal med --listed (vanlig fra 1.0.3) eller --unlisted. Versjonsnummeret kan bare brukes i én av dem." >&2
+    exit 2
+  fi
+  KANAL=listed
+fi
 
 for verktoy in curl openssl jq node; do
   command -v "$verktoy" >/dev/null || { echo "Stopper: $verktoy mangler" >&2; exit 1; }
@@ -117,7 +129,10 @@ amo() {
     # Uten rm ville et kall som ikke skriver noe svar, vist forrige svar.
     rm -f "$TMP/svar"
     printf 'Authorization: JWT %s\n' "$(jwt)" > "$TMP/auth"
-    curl -sS -X "$metode" -H @"$TMP/auth" -o "$TMP/svar" -w '%{http_code}' "$@" "$API$sti" > "$TMP/kode"
+    # Et svar som brytes etter statuslinjen, har kode 200 og en halv kropp.
+    # curl avslutter da med feil, og kallet teller som nettfeil (000).
+    curl -sS -X "$metode" -H @"$TMP/auth" -o "$TMP/svar" -w '%{http_code}' "$@" "$API$sti" > "$TMP/kode" ||
+      printf '000' > "$TMP/kode"
     [ "$(kode)" = 429 ] || break
     # Svaret kan mangle tall eller være noe annet enn JSON, og da skal
     # pipefail ikke stoppe scriptet uten melding.
@@ -133,11 +148,12 @@ amo() {
 }
 kode() { cat "$TMP/kode"; }
 
-# strupet: stopper med ventetiden hvis siste kall endte i 429, så struping
-# ikke meldes som avviste nøkler eller et tillegg som mangler.
+# strupet [råd]: stopper med ventetiden hvis siste kall endte i 429, så
+# struping ikke meldes som avviste nøkler eller et tillegg som mangler.
+# Rådet erstatter «kjør på nytt» der en ny kjøring ville gjort skade.
 strupet() {
   [ "$(kode)" = 429 ] || return 0
-  echo "Stopper: AMO struper fortsatt og vil ha $(cat "$TMP/vent") s pause. Kjør scriptet på nytt etterpå." >&2
+  echo "Stopper: AMO struper fortsatt og vil ha $(cat "$TMP/vent") s pause. ${1:-Kjør scriptet på nytt etterpå.}" >&2
   exit 1
 }
 
@@ -255,13 +271,15 @@ listing() {
 }
 
 # hent_xpi: ett oppslag på versjonen. Er filen signert, lastes den ned og
-# funksjonen returnerer 0. Venter den fortsatt, returnerer den 1. Avvist
-# eller uventet svar stopper scriptet. AMO vil ha versjonsnummeret med v foran.
+# funksjonen returnerer 0. Venter den fortsatt, returnerer den 1. Svarer
+# oppslaget noe annet enn 200, returnerer den 2 med koden i $TMP/kode, for
+# mens scriptet venter på signeringen, er en 5xx eller nettfeil verdt et
+# nytt forsøk. Avvist versjon eller feilet nedlasting stopper scriptet. AMO
+# vil ha versjonsnummeret med v foran.
 hent_xpi() {
   local v status url
   v="$(amo GET "/addons/addon/${GUID}/versions/v${VERSION}/")"
-  strupet
-  [ "$(kode)" = 200 ] || { echo "Stopper: fant ikke versjon $VERSION på AMO (HTTP $(kode))" >&2; exit 1; }
+  [ "$(kode)" = 200 ] || return 2
   status="$(printf '%s' "$v" | jq -r '.file.status // ""')"
   case "$status" in
     public) ;;
@@ -271,11 +289,12 @@ hent_xpi() {
   url="$(printf '%s' "$v" | jq -r '.file.url')"
   printf 'Authorization: JWT %s\n' "$(jwt)" > "$TMP/auth"
   # Via $TMP, så en avbrutt nedlasting ikke etterlater en halv xpi som
-  # release.sh ville lagt ved. Funksjonen kalles i if og &&, der set -e er
-  # slått av, så feilene sjekkes for hånd.
+  # release.sh ville lagt ved. dist/ lages av package.sh, som --hent ikke
+  # kjører. Funksjonen kalles med ||, der set -e er slått av, så feilene
+  # sjekkes for hånd.
   curl -sSfL -H @"$TMP/auth" -o "$TMP/signert.xpi" "$url" ||
     { echo "Stopper: nedlastingen av den signerte xpi-en feilet" >&2; exit 1; }
-  mv "$TMP/signert.xpi" "$XPI" || exit 1
+  mkdir -p "$(dirname "$XPI")" && mv "$TMP/signert.xpi" "$XPI" || exit 1
   echo "Signert: $XPI"
 }
 
@@ -283,10 +302,21 @@ if [ "$HENT" -eq 1 ]; then
   [ -n "${AMO_JWT_ISSUER:-}" ] && [ -n "${AMO_JWT_SECRET:-}" ] || {
     echo "Stopper: AMO_JWT_ISSUER og AMO_JWT_SECRET må være satt" >&2; exit 1; }
   echo "Henter signert xpi for Min bildeling v${VERSION} (${GUID})"
-  if hent_xpi; then exit 0; fi
-  echo "Versjon $VERSION er ikke godkjent ennå (venter på review). Kjør --hent igjen senere." >&2
-  echo "Status: https://addons.mozilla.org/developers/addon/${GUID}/versions" >&2
-  exit 3
+  rc=0
+  hent_xpi || rc=$?
+  case "$rc" in
+    0) exit 0 ;;
+    1)
+      echo "Versjon $VERSION er ikke godkjent ennå (venter på review). Kjør --hent igjen senere." >&2
+      echo "Status: https://addons.mozilla.org/developers/addon/${GUID}/versions" >&2
+      exit 3
+      ;;
+    *)
+      strupet
+      echo "Stopper: oppslaget på versjon $VERSION på AMO svarte HTTP $(kode)" >&2
+      exit 1
+      ;;
+  esac
 fi
 
 echo "AMO-innsending av Min bildeling v${VERSION} (${GUID}), $KANAL"
@@ -390,7 +420,16 @@ fi
 
 echo "Venter på signering (opptil ti minutter)..."
 for _ in $(seq 1 60); do
-  hent_xpi && exit 0
+  rc=0
+  hent_xpi || rc=$?
+  [ "$rc" -eq 0 ] && exit 0
+  if [ "$rc" -eq 2 ]; then
+    # Versjonen er alt opprettet, og --yes på nytt ville sendt samme
+    # versjonsnummer en gang til. Struping peker derfor til --hent, og
+    # andre feil, som 5xx og nettfeil, prøves igjen.
+    strupet "Versjonen er sendt inn, så hent xpi-en med $0 --hent når den er signert."
+    echo "  oppslaget på versjonen svarte HTTP $(kode), prøver igjen" >&2
+  fi
   sleep 10
 done
 echo ""
