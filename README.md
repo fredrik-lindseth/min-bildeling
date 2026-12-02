@@ -68,7 +68,7 @@ Du må være innlogget på [app.dele.no](https://app.dele.no). Første synk tar 
 
 ### Firefox
 
-Utvidelsen er signert av Mozilla, men ligger ikke i katalogen på addons.mozilla.org ennå. Last ned `.xpi`-filen fra [Releases](https://github.com/fredrik-lindseth/min-bildeling/releases) og åpne den i Firefox, eller gå til `about:addons`, tannhjulet og «Installer tillegg fra fil…». Den oppdateres ikke av seg selv før den er i katalogen.
+Installer [Min bildeling fra Firefox Add-ons](https://addons.mozilla.org/addon/0a65e2a4b7134e36bf9e/). Firefox oppdaterer utvidelsen automatisk.
 
 ### Chrome
 
