@@ -206,6 +206,8 @@ function priceLines({ hours, km, hourly, noTrips }) {
     { price: 49, quantity: 1, total: 49, description: "Startavgift", unit: "" },
     { price: hourly, quantity: billedHours, total: hourly * billedHours, description: "Timepris", unit: "" },
     { price: 3.1, quantity: first, total: round(first * 3.1), description: "Første 100 km", unit: "" },
+    // Egenandelsreduksjonen er på som standard, 10 kr per fakturerte time.
+    { price: 10, quantity: billedHours, total: 10 * billedHours, description: "Egenandelsreduksjon", unit: "" },
   ];
   if (over > 0) {
     lines.push({ price: 2.4, quantity: over, total: round(over * 2.4), description: "Over 100 km", unit: "" });
@@ -251,6 +253,8 @@ function buildReservation(rnd, spec) {
     effectiveEnd: isoLocal(endMs),
     car: buildCar(carDef, carIndex),
     price: { currency: "Kr", total, lines },
+    superDamageWaiver: true,
+    carWasDamaged: false,
     invoiced: true,
     freeIfNoTrips: false,
     noTrips: !driven,

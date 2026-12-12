@@ -77,6 +77,7 @@ import { historyProgress, describeIncompleteHistory } from "../lib/sync-messages
 import { stateForSyncError } from "../lib/auth-state.js";
 import { showAuthBanner } from "../lib/auth-banner.js";
 
+import { deductibleStats, SAVING_PER_DAMAGE, DEDUCTIBLE_METHOD } from "../lib/egenandel.js";
 import { totalCO2, monthlyCO2, averageCarComparison, CO2_METHOD } from "../lib/co2.js";
 import { createBackup, parseBackup, describeImport, importPart } from "../lib/backup.js";
 import { importBackup, BACKUP_STORAGE_KEYS } from "../lib/backup-import.js";
@@ -999,6 +1000,66 @@ function renderOwnership(reservations) {
     `Regnet mot en ny ${COMPARISON_CAR.name} til antatt ${formatNOK.format(COMPARISON_CAR.price)}.`;
 
   renderMethodPanel($("ownership-method-detail"), OWNERSHIP_METHOD, { idPrefix: "eierkostnad-metode" });
+}
+
+// ---------- Rendering: Egenandel ----------
+
+// Summen er faktisk betalt og står uten «ca.». Lønnsomheten bygger på
+// prislisten og er et anslag. Som totalen i Kostnader venter den på hele
+// historikken, ellers ser reduksjonen billigere ut enn den er.
+function renderDeductible(reservations) {
+  const result = tripHistory.complete ? deductibleStats(reservations) : null;
+
+  if (!result) {
+    $("deductible-empty-text").textContent = tripHistory.complete
+      ? "Ingen av turene dine har egenandelsreduksjon."
+      : describeIncompleteHistory(tripHistory, "Egenandelen");
+    $("deductible-empty").hidden = false;
+    $("deductible-content").hidden = true;
+    destroyChart("deductibleYearly");
+    return;
+  }
+
+  $("deductible-empty").hidden = true;
+  $("deductible-content").hidden = false;
+
+  setText("deductible-paid", formatNOK.format(result.paid));
+  setText(
+    "deductible-paid-text",
+    `brukt på egenandelsreduksjon, på ${result.trips} av ${formatTrips(result.totalTrips)}.`
+  );
+
+  const saving = formatNOK.format(SAVING_PER_DAMAGE);
+  if (result.yearsPerDamage != null) {
+    const years = result.yearsPerDamage;
+    setText("deductible-break-even", `én skade hvert ${years < 2 ? "" : "ca. "}${formatYears(years)}`);
+    setText(
+      "deductible-break-even-context",
+      `Med ca. ${formatNOK.format(result.perYear)} i året tar det så lang tid å betale de ${saving} reduksjonen sparer deg på én skade.`
+    );
+  } else {
+    setText("deductible-break-even", "–");
+    setText("deductible-break-even-context", "Kommer når det er gått ett år siden første tur med reduksjonen.");
+  }
+
+  setText("deductible-per-year", result.perYear != null ? formatNOK.format(result.perYear) : "–");
+  setText("deductible-per-trip", formatNOK.format(result.averagePerTrip));
+  setText("deductible-share", `${formatOneDecimal.format(result.shareOfTotal * 100)} %`);
+  setText("deductible-damaged", String(result.damagedTrips));
+
+  draw(
+    "deductibleYearly",
+    $("deductible-yearly-chart"),
+    barChartConfig(result.byYear.map((y) => String(y.year)), result.byYear.map((y) => y.paid), "Betalt", { yTitle: "Kr" })
+  );
+
+  renderMethodPanel($("deductible-method-detail"), DEDUCTIBLE_METHOD, { idPrefix: "egenandel-metode" });
+}
+
+// Under to år med én desimal, så «1,4 år» ikke blir «1 år».
+function formatYears(years) {
+  const n = years < 2 ? formatOneDecimal.format(years) : String(Math.round(years));
+  return `${n} år`;
 }
 
 // Regnestykket: egen bil minus bildeling er forskjellen. Egen bil og
@@ -2163,6 +2224,7 @@ async function renderAll(reservations, lastSync, syncState) {
   renderMileage(allReservations);
   renderTrends(allReservations);
   renderOwnership(allReservations);
+  renderDeductible(allReservations);
   await renderCategories(allReservations);
   renderClimate(allReservations);
   await renderTransport(allReservations);

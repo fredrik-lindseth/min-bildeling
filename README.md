@@ -12,6 +12,7 @@ Nettleserutvidelse som viser hva Bildeleringen koster deg og hvordan du bruker d
   - Kilometer (distanse, per bil, lengste tur)
   - Trender (år mot år, rullerende snitt, sesong)
   - Bilregnestykket (bildeling mot egen bil, også Volvo EX40)
+  - Egenandel (hva egenandelsreduksjonen har kostet, og hvor ofte du måtte hatt en skade for at den lønner seg)
   - Turkategorier (sortert automatisk etter turnotatene)
   - Klimaregnskap (CO₂ per drivstofftype og bil, mot en gjennomsnittlig personbil)
   - Transportkalkulator (taxi, leiebil, buss, fly, sykkel, totalbilde)

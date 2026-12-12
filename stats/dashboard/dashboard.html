@@ -30,6 +30,7 @@
       <a class="nav__link" href="#kilometer" data-section="kilometer">Kilometer</a>
       <a class="nav__link" href="#trender" data-section="trender">Trender</a>
       <a class="nav__link" href="#bilregnestykket" data-section="bilregnestykket">Bilregnestykket</a>
+      <a class="nav__link" href="#egenandel" data-section="egenandel">Egenandel</a>
       <a class="nav__link" href="#turkategorier" data-section="turkategorier">Turkategorier</a>
       <a class="nav__link" href="#klima" data-section="klima">Klima</a>
       <a class="nav__link" href="#transport" data-section="transport">Transport</a>
@@ -330,6 +331,50 @@
         <div class="method-block">
           <button type="button" class="btn btn--quiet method-toggle" id="ownership-method-toggle" aria-expanded="false" aria-controls="ownership-method-detail">Slik beregnes det</button>
           <div class="method-detail" id="ownership-method-detail" hidden></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Egenandel: hva egenandelsreduksjonen har kostet, og når den lønner seg -->
+    <section class="section" id="egenandel" aria-labelledby="egenandel-title">
+      <div class="section__head">
+        <h2 class="section__title" id="egenandel-title">Egenandel</h2>
+        <button class="btn btn--quiet btn--export" type="button" data-export-ignore data-section="egenandel">Last ned bilde</button>
+      </div>
+
+      <div id="deductible-empty" class="empty-state empty-state--inline" hidden>
+        <p class="empty-state__text" id="deductible-empty-text">Ingen av turene dine har egenandelsreduksjon.</p>
+      </div>
+
+      <div id="deductible-content" class="stack" hidden>
+        <p class="lead">
+          <span class="lead__number" id="deductible-paid">&ndash;</span>
+          <span class="lead__text" id="deductible-paid-text"></span>
+        </p>
+
+        <div class="split">
+          <div>
+            <dl class="figures">
+              <div class="figures__row--captioned">
+                <dt>Lønner seg ved</dt><dd id="deductible-break-even">&ndash;</dd>
+                <dd class="figures__caption" id="deductible-break-even-context"></dd>
+              </div>
+              <div><dt>Snitt per år</dt><dd id="deductible-per-year">&ndash;</dd></div>
+              <div><dt>Snitt per tur</dt><dd id="deductible-per-trip">&ndash;</dd></div>
+              <div><dt>Andel av alt du har betalt</dt><dd id="deductible-share">&ndash;</dd></div>
+              <div><dt>Turer med meldt skade</dt><dd id="deductible-damaged">&ndash;</dd></div>
+            </dl>
+          </div>
+
+          <div class="panel">
+            <h3 class="panel__title">Betalt for egenandelsreduksjon per år</h3>
+            <div class="chart-frame"><div id="deductible-yearly-chart"></div></div>
+          </div>
+        </div>
+
+        <div class="method-block">
+          <button type="button" class="btn btn--quiet method-toggle" id="deductible-method-toggle" aria-expanded="false" aria-controls="deductible-method-detail">Slik beregnes det</button>
+          <div class="method-detail" id="deductible-method-detail" hidden></div>
         </div>
       </div>
     </section>

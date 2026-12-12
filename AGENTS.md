@@ -14,7 +14,7 @@ Repoet har to selvstendige utvidelser: `stats/` (statistikk, utvidelsen heter Mi
 - Ingen byggesteg. Vanilla JS, HTML og CSS, ingen bundler eller npm, og ingen tredjepartsbiblioteker i pakken. Diagrammene er egen SVG-kode i `stats/lib/charts.js`.
 - ES modules overalt, unntatt `content.js`.
 - Cross-browser: `globalThis.browser ?? globalThis.chrome`, så sidene også virker over vanlig http. Hent den fra `lib/browser-polyfill.js` (`browserAPI` og `storage`), ikke skriv oppslaget på nytt.
-- Rene funksjoner: `stats/lib/stats.js`, `co2.js`, `ownership-cost.js`, `chart-description.js`, `chart-scale.js` og `flex/lib/flex.js`, `watch.js` kaller aldri browser-API eller storage. I `categories.js` gjelder det alt unntatt `loadCategories`, `saveCategory`, `saveCategories`, `loadUserKeywords`, `saveUserKeywords`, `loadCategorySettings`, `saveCategorySettings` og `migrateLegacyCategories`, som får storage som argument.
+- Rene funksjoner: `stats/lib/stats.js`, `co2.js`, `ownership-cost.js`, `chart-description.js`, `chart-scale.js`, `egenandel.js` og `flex/lib/flex.js`, `watch.js` kaller aldri browser-API eller storage. I `categories.js` gjelder det alt unntatt `loadCategories`, `saveCategory`, `saveCategories`, `loadUserKeywords`, `saveUserKeywords`, `loadCategorySettings`, `saveCategorySettings` og `migrateLegacyCategories`, som får storage som argument.
 - Velg riktig filter (`filterValid` eller `filterDriven`). Feil filter gir feil tall uten synlig feil.
 - `reservations` skal bare inneholde detaljsvar, aldri listeelementer.
 - Synken skriver API-dataene. Brukerdata (`tripCategories`, `transportData`, `userKeywords`, `categorySettings`) slettes aldri ved synk.

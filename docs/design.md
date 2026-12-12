@@ -2,7 +2,7 @@
 
 Formreglene for `stats/`: dashboard, popup og årsoppsummering. `?demo=1` på hver side viser dem i bruk med oppdiktede tall (se [DEVELOPMENT.md](DEVELOPMENT.md)).
 
-Tonen er nøktern, som en ryddig årsoppgave: tallet først, så en setning om hva det betyr, så grunnlaget. Eksempeltekster forutsetter ingen bestemt by eller stasjon, siden alle Bilparaplyen-organisasjoner på dele.no kan bruke utvidelsen. Bare Kostnader og Bilregnestykket har hovedtall.
+Tonen er nøktern, som en ryddig årsoppgave: tallet først, så en setning om hva det betyr, så grunnlaget. Eksempeltekster forutsetter ingen bestemt by eller stasjon, siden alle Bilparaplyen-organisasjoner på dele.no kan bruke utvidelsen. Bare Kostnader, Bilregnestykket og Egenandel har hovedtall.
 
 ## Tokens
 
@@ -52,7 +52,7 @@ Innhold er venstrejustert og tall i tabeller høyrejustert. Bare årsoppsummerin
 
 ## Layout
 
-Dashboardet er én side med sticky nav og seksjoner med 48 px luft og en 1 px linje mellom seg. Kostnader og Bilregnestykket har hovedtall i `--text-hero` med en setning under. Bilregnestykket settes som et regnestykke med strek over summen og summen i aksentfarge. Støtteseksjonene har diagram i panel og nøkkeltall som `<dl>` med 1 px linjer mellom radene. Rangerte lister er nummererte lister med nummeret i tertiary.
+Dashboardet er én side med sticky nav og seksjoner med 48 px luft og en 1 px linje mellom seg. Kostnader, Bilregnestykket og Egenandel har hovedtall i `--text-hero` med en setning under. Bilregnestykket settes som et regnestykke med strek over summen og summen i aksentfarge. Støtteseksjonene har diagram i panel og nøkkeltall som `<dl>` med 1 px linjer mellom radene. Rangerte lister er nummererte lister med nummeret i tertiary.
 
 Under 720 px stables diagram og nøkkeltall, og nav ruller vannrett uten rullefelt. Seksjonene har `scroll-margin-top` regnet fra `--nav-height`, så ankre lander under navigasjonen.
 
@@ -105,7 +105,7 @@ Feil bruker warning-bg og warning-text uten kant, `role="alert"`, og sier hva so
 
 ## Foreløpige tall
 
-Så lenge synken har turer i køen (`syncState.pendingIds`), blir tall over hele historikken feil uten at det synes. De holdes tilbake med en kort tekst, ikke vist med et merke, for et tall merket «foreløpig» leses likevel som tallet. Regelen er `historyProgress()` og teksten `describeIncompleteHistory()` i `lib/sync-messages.js`. Popupen viser «–» for «Mest brukte bil» og «Spart i år». Dashboardet holder tilbake totalen og årslinjene i Kostnader, mest brukte biler, «År mot år», «Per år» og hele Bilregnestykket. Månedstallene står, siden turene hentes nyest først.
+Så lenge synken har turer i køen (`syncState.pendingIds`), blir tall over hele historikken feil uten at det synes. De holdes tilbake med en kort tekst, ikke vist med et merke, for et tall merket «foreløpig» leses likevel som tallet. Regelen er `historyProgress()` og teksten `describeIncompleteHistory()` i `lib/sync-messages.js`. Popupen viser «–» for «Mest brukte bil» og «Spart i år». Dashboardet holder tilbake totalen og årslinjene i Kostnader, mest brukte biler, «År mot år», «Per år», hele Bilregnestykket og hele Egenandel. Månedstallene står, siden turene hentes nyest først.
 
 ## Tomme tilstander
 

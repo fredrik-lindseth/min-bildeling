@@ -8,7 +8,7 @@ Lagring, synk, filtrering og varsler. Feltnavn og endepunkter står i [api/READM
 
 1. `content.js` leser token og `membershipId` fra `localStorage("persist:data")` på app.dele.no.
 2. Popupen eller dashbordet kjører synken i siden via `lib/sync-page.js` og `lib/sync.js`.
-3. Reservasjonene lagres i `browser.storage.local`, og sidene regner statistikken med de rene funksjonene i `lib/stats.js`, `co2.js` og `ownership-cost.js`.
+3. Reservasjonene lagres i `browser.storage.local`, og sidene regner statistikken med de rene funksjonene i `lib/stats.js`, `co2.js`, `ownership-cost.js` og `egenandel.js`.
 
 Synken kjører ikke i background. Firefox avslutter MV3-event-pagen etter rundt 30 s uten API-aktivitet, også midt i åpne `fetch`-kall, og alt i minnet gikk tapt. Med DevTools koblet til skjer det ikke, så test uten. Background eier bare innloggingen (`GET_SYNC_AUTH`, `CLEAR_AUTH`, `GET_AUTH_STATUS`, `RELOAD_DELE_TAB`) og lesing (`GET_DATA`, `DEBUG_DUMP`).
 
